@@ -50,12 +50,24 @@ The last command starts the app under the current macOS user and can access that
 
 **Each public version has exactly one Git tag and one GitHub Release.** Use the same `vX.Y` value for the tag, the Release’s selected tag and its title, for example `v1.1`. Keep `CFBundleVersion` internal to the app. Never create build tags such as `v1.1-build.2`. Retries, prerelease builds, repackaging and documentation-only changes create no additional tags or Releases.
 
-1. Run `/usr/bin/python3 -B scripts/release.py --check-published` before preparing a version and again after publication. This compares remote tags with public Releases. Resolve any failure before advancing the version.
-2. Tag the verified release commit once. Select that tag in GitHub and use only the version as the title. If publication stops after tagging, verify the tagged commit and finish publishing with that same tag. Keep published tags on their original commits.
-3. After publication, confirm the new version passes the check and both the ZIP and checksum belong to that version.
+### Automated publication
 
-Run `git fetch --tags` and then `/usr/bin/python3 -B scripts/release.py` for each new release. It increments the version and build number, packages the application and checks the SHA-256 file. The minor digit rolls over from 9 to 0 and increments the major number. Use `--dry-run` to preview. Repeating the command before tagging reuses the pending version. Run `/usr/bin/python3 -B tests/release_version.py` to check rollover. Subsequent release notes should list only changes since the previous release in both languages.
+1. Start from an up-to-date `main`. Check the public tags and Releases, then prepare the next version. The last command updates `src/Info.plist`, builds locally and checks the archive. Add `--dry-run` to that command for a preview.
 
-To rebuild the current version, run `./scripts/package.sh`. It rebuilds the bundle, checks the signature, and writes a ZIP containing only the app plus a separate SHA-256 file under `build/`. Extract it into a temporary directory and run `codesign --verify --deep --strict "Antigravity 账号助手.app"`. Inspect the archive listing. Expected contents are the executable, Info.plist, signature, icons, five Python modules, two localized app-name resources, license and artwork notices. Copy the verified ZIP and checksum into `downloads/`, attach both files to the GitHub Release for the matching tag. Both READMEs link to the latest release.
+   ```sh
+   git fetch --tags
+   /usr/bin/python3 -B scripts/release.py --check-published
+   /usr/bin/python3 -B scripts/release.py
+   ```
+
+2. Commit the app changes, updated plist and `docs/releases/vX.Y.md` together and push to `main`. List only changes since the previous version under `## 中文` and `## English`. If the file is absent, the workflow links to the comparison in both languages. The minor digit rolls over after 9, for example `v1.9` → `v2.0`.
+3. [GitHub Actions](https://github.com/9Killer/antigravity-account-assistant/actions/workflows/release.yml) runs the tests on Apple silicon, builds the app with an ad hoc signature and verifies the extracted files, signature and architecture. It uploads the ZIP and SHA-256 file to a draft and verifies both remote digests before publication. GitHub creates the matching tag on the workflow commit at publication. The workflow uses its built-in token and handles both assets and the tag.
+4. Wait for success, inspect the two assets and tag target, then repeat the first two commands. If interrupted, rerun the original job on the same commit to resume its draft. Investigate any tag or version conflict before proceeding. Preserve the version and tag when retrying.
+
+Documentation edits alone do not publish. Release tooling changes trigger validation and skip uploads for published versions. A manual run on `main` **will publish** an eligible pending version.
+
+### Local verification
+
+Run `./scripts/package.sh` to rebuild the current version. On Apple silicon, use `/usr/bin/python3 -B scripts/publish.py --verify-only` to inspect the archive and checksum in `build/` without uploading. Run `/usr/bin/python3 -B tests/release_version.py` and `/usr/bin/python3 -B tests/publish.py` to test rollover, publication and retries. Both READMEs point to the latest GitHub Release for downloads.
 
 Keep runtime data outside the release tree. In particular, exclude profile OAuth files, cached email addresses, conversation databases and backups, user preferences, shell configuration and logs. Bug reports should include the version, architecture, reproduction steps and a redacted error. The public build includes the brand icons shown in the demos and invokes its helpers directly without a developer-specific shell proxy function.

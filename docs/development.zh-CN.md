@@ -50,12 +50,24 @@ open "build/Antigravity 账号助手.app"
 
 **每个正式版本只对应一个 Git 标签和一个 GitHub Release。** 标签名、Release 选中的标签和标题都用 `vX.Y`，例如 `v1.1`。构建号 `CFBundleVersion` 仅在应用内部使用。禁止另建 `v1.1-build.2` 之类的构建标签，也不要为重试、预发布、重新打包或单独修改文档创建标签或 Release。
 
-1. 准备新版本前和发布完成后，都运行 `/usr/bin/python3 -B scripts/release.py --check-published`，核对远端标签和已公开的 Release。检查失败时先排查原因，暂停发布下一版。
-2. 将唯一的正式标签指向已验证的发布提交，在 GitHub 发布时选择这个标签，标题只写版本号。若创建标签后发布中断，先核对该标签指向的提交，再用原标签完成发布。保留已发布标签的指向。
-3. 发布后确认新版本通过上述检查，并核对安装包和校验文件都属于该版本。
+### 自动发布
 
-每次对外更新前先运行 `git fetch --tags`，再运行 `/usr/bin/python3 -B scripts/release.py`。脚本根据最新正式标签自动递增版本与构建号，完成打包并校验 SHA-256。小版本从 0 到 9，下一次主版本加一、小版本归零。加 `--dry-run` 可预览。发布标签创建前重复执行会复用待发布版本。使用 `/usr/bin/python3 -B tests/release_version.py` 测试进位。后续发布说明只列出与上一版相比的变化，分别用中英文撰写。
+1. 在 `main` 同步最新改动，运行下面的命令。第一项检查会核对远端标签和公开版本。最后一条命令会更新 `src/Info.plist`、在本机构建并校验安装包。预览时给最后一条加上 `--dry-run`。
 
-如需按当前版本重新打包，运行 `./scripts/package.sh`，它会从源码重新构建、校验签名、仅压缩应用目录，在 `build/` 生成 ZIP 和校验文件。在临时目录解压后，再用 `codesign --verify --deep --strict "Antigravity 账号助手.app"` 验证。对照清单检查 ZIP，仅应有可执行文件、Info.plist、签名、图标、五个 Python 模块、两份应用名称翻译、许可证和品牌标识说明。将验证过的 ZIP 和校验文件放入 `downloads/`，把两者附到对应标签的 GitHub Release，两份 README 均使用最新发布页的固定链接。
+   ```sh
+   git fetch --tags
+   /usr/bin/python3 -B scripts/release.py --check-published
+   /usr/bin/python3 -B scripts/release.py
+   ```
+
+2. 将应用改动、版本文件和 `docs/releases/vX.Y.md` 一起提交并推送到 `main`。版本说明用 `## 中文` 和 `## English` 两节，只列本次变化。缺少说明文件时，工作流会提供中英文的版本差异链接。小版本从 0 递增到 9，再进位到下一主版本，如 `v1.9` → `v2.0`。
+3. [GitHub Actions](https://github.com/9Killer/antigravity-account-assistant/actions/workflows/release.yml) 在 Apple 芯片的 macOS 环境运行测试，重新构建并进行本地临时签名，解压检查文件清单、签名和架构。工作流先将 ZIP 与 SHA-256 文件上传到草稿，核对两份附件的摘要后再发布。GitHub 在发布时为本次提交创建同名标签。无需手动推送标签、上传附件或配置个人令牌。
+4. 等待工作流成功，检查版本页的两个附件和标签指向，再运行前两条命令复核。若上传中断，在 Actions 中重新运行原任务，复用同一提交的草稿。遇到标签冲突或版本不匹配时先排查，避免重新递增版本或移动标签。
+
+只改文档不会发版。修改发布脚本或工作流会触发验证，已发布的版本会跳过上传。可在 Actions 中选择 `main` 手动运行，若当前版本尚未发布且符合规则，此操作会正式发布该版本。
+
+### 本机验证
+
+运行 `./scripts/package.sh` 可按当前版本重新打包。Apple 芯片 Mac 可运行 `/usr/bin/python3 -B scripts/publish.py --verify-only` 检查 `build/` 中的压缩包和校验文件，整个过程不会上传。使用 `/usr/bin/python3 -B tests/release_version.py` 和 `/usr/bin/python3 -B tests/publish.py` 测试版本进位、发布和重试。公开下载以对应的 GitHub Release 附件为准，两个 README 都指向最新发布页。
 
 所有运行数据都应留在发布树之外。特别注意独立档案里的 OAuth 文件、包含邮箱的身份缓存、可能包含完整对话的数据库及备份、用户偏好、shell 配置和日志。报告问题时请提供版本、架构、操作步骤和脱敏错误信息。公开包包含演示中的品牌图标，并直接调用 Python 和 CLI，不读取开发机私有的代理函数。
