@@ -12,6 +12,12 @@ Requires macOS 13 or later, Antigravity CLI, and Xcode Command Line Tools. The i
 
 *Interface preview · The accounts, email addresses and quotas shown are fictional.*
 
+### Switch accounts from the menu bar
+
+![Animated walkthrough of opening the menu bar panel, previewing a demo account, and applying the switch](docs/assets/agydesk-v1-menu-switch.gif)
+
+Select an account to preview its quota. Choose **切换到此账号** (Switch to this account) to move the checkmark and use that account for new sessions. Open chats keep their original account. All email addresses and quotas in this demo are fictional.
+
 ## Features
 
 | To do this | Use this workflow |
