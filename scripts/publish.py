@@ -64,7 +64,8 @@ def verify_package(info):
         require(plistlib.loads(z.read(next(f for f in z.infolist() if filename(f) == prefix + "Info.plist"))) == info, "Incorrect bundle version")
         command("ditto", "-x", "-k", str(archive), tmp)
         command("codesign", "--verify", "--deep", "--strict", str(Path(tmp) / APP))
-        command("lipo", "-verify_arch", "arm64", str(Path(tmp) / APP / "Contents/MacOS/AgyDesk"))
+        binary = Path(tmp) / APP / "Contents/MacOS/AgyDesk"
+        require(command("lipo", "-archs", str(binary)) == "arm64", "Expected an arm64 executable")
     return [archive, checksum]
 
 
