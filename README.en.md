@@ -15,7 +15,10 @@
 <p align="center"><a href="https://github.com/9Killer/antigravity-account-assistant/releases/latest">Download &amp; verify</a> &nbsp;·&nbsp; <a href="#start">Quick start</a> &nbsp;·&nbsp; <a href="#guide">Walkthroughs</a> &nbsp;·&nbsp; <a href="docs/development.en.md">Developer guide</a> &nbsp;·&nbsp; <a href="README.md">简体中文</a></p>
 
 <p align="center">
-  <img src="docs/assets/menu-switch-en.gif" width="560" alt="The menu bar shows the second account’s quota before the green checkmark moves to it">
+  <picture>
+    <source type="image/apng" srcset="docs/assets/menu-switch-en.png">
+    <img src="docs/assets/menu-switch-en.gif" width="560" alt="The menu bar shows the second account’s quota before the green checkmark moves to it">
+  </picture>
 </p>
 
 <p align="center"><sub>A blue outline indicates the preview. The green checkmark identifies the active account. All demos use fictional data.</sub></p>
@@ -62,7 +65,10 @@ agydesk() {
 Select an email and click **Refresh**. The left column shows five-hour limits and the right shows weekly limits. Each Gemini or third-party card shows the percentage remaining, a countdown and the reset time. A missing value means the CLI did not report a balance.
 
 <p align="center">
-  <img src="docs/assets/refresh-en.gif" width="560" alt="Refresh changes the five-hour Gemini balance from 78% to 72% and the update time from 10:20 to 10:25">
+  <picture>
+    <source type="image/apng" srcset="docs/assets/refresh-en.png">
+    <img src="docs/assets/refresh-en.gif" width="560" alt="Refresh changes the five-hour Gemini balance from 78% to 72% and the update time from 10:20 to 10:25">
+  </picture>
 </p>
 
 ## More walkthroughs
@@ -77,7 +83,10 @@ Expand a task for instructions and a GIF. The sign-in sheet, system menus, Termi
 Choose **Sign in** and check the Google account in your browser. Paste the one-time code into the assistant. If you see **Sign in again**, use a fresh code from the new authorization page. Refresh to check the email and plan.
 
 <p align="center">
-  <img src="docs/assets/signin-en.gif" width="560" alt="Paste a one-time code in the sign-in sheet and refresh">
+  <picture>
+    <source type="image/apng" srcset="docs/assets/signin-en.png">
+    <img src="docs/assets/signin-en.gif" width="560" alt="Paste a one-time code in the sign-in sheet and refresh">
+  </picture>
 </p>
 
 </details>
@@ -88,7 +97,10 @@ Choose **Sign in** and check the Google account in your browser. Paste the one-t
 Choose **Add account** to create a profile and open the sign-in sheet. Select another account in your browser, authorize it and refresh. The new tab shows that account’s quota while the original account keeps the checkmark.
 
 <p align="center">
-  <img src="docs/assets/add-en.gif" width="560" alt="Add a second account and preview its quota">
+  <picture>
+    <source type="image/apng" srcset="docs/assets/add-en.png">
+    <img src="docs/assets/add-en.gif" width="560" alt="Add a second account and preview its quota">
+  </picture>
 </p>
 
 </details>
@@ -99,7 +111,10 @@ Choose **Add account** to create a profile and open the sign-in sheet. Select an
 Select email tabs to compare plans and balances. Choose **Use account** on the profile you want. Check that the green checkmark moves before starting your next chat.
 
 <p align="center">
-  <img src="docs/assets/preview-en.gif" width="560" alt="Confirm the account switch without interrupting running chats">
+  <picture>
+    <source type="image/apng" srcset="docs/assets/preview-en.png">
+    <img src="docs/assets/preview-en.gif" width="560" alt="Confirm the account switch without interrupting running chats">
+  </picture>
 </p>
 
 </details>
@@ -110,7 +125,10 @@ Select email tabs to compare plans and balances. Choose **Use account** on the p
 Select an email in the panel and choose **Usage details** to see its reset times or refresh the data. **Open app** takes you straight back to the main window.
 
 <p align="center">
-  <img src="docs/assets/details-en.gif" width="560" alt="Go from the panel to the selected account’s quota cards">
+  <picture>
+    <source type="image/apng" srcset="docs/assets/details-en.png">
+    <img src="docs/assets/details-en.gif" width="560" alt="Go from the panel to the selected account’s quota cards">
+  </picture>
 </p>
 
 </details>
@@ -123,7 +141,10 @@ Select an email in the panel and choose **Usage details** to see its reset times
 Run `agydesk` in the project directory. Keep that terminal open, switch accounts in the assistant and run `agydesk` in the same directory in another shell with the function defined. Each account keeps its own chat history.
 
 <p align="center">
-  <img src="docs/assets/new-en.gif" width="560" alt="Check the active account and start a project chat">
+  <picture>
+    <source type="image/apng" srcset="docs/assets/new-en.png">
+    <img src="docs/assets/new-en.gif" width="560" alt="Check the active account and start a project chat">
+  </picture>
 </p>
 
 </details>
@@ -134,7 +155,10 @@ Run `agydesk` in the project directory. Keep that terminal open, switch accounts
 Select the original account and run `agydesk -c` or `agydesk --continue` in the original project directory. If no valid record exists, a new chat starts. Use `agydesk -r <conversation-id>` to open a specific chat. The assistant checks that it belongs to the selected account.
 
 <p align="center">
-  <img src="docs/assets/resume-en.gif" width="560" alt="Run agydesk -c in the original project directory">
+  <picture>
+    <source type="image/apng" srcset="docs/assets/resume-en.png">
+    <img src="docs/assets/resume-en.gif" width="560" alt="Run agydesk -c in the original project directory">
+  </picture>
 </p>
 
 </details>
@@ -145,7 +169,10 @@ Select the original account and run `agydesk -c` or `agydesk --continue` in the 
 After a managed session exits normally, choose **Backups**. Browse by account, project and conversation. Each combination keeps up to three verified SQLite snapshots. If none appear, check that the session exited and the CLI reported its conversation ID.
 
 <p align="center">
-  <img src="docs/assets/backup-en.gif" width="560" alt="Open the backup folder and locate recent snapshots">
+  <picture>
+    <source type="image/apng" srcset="docs/assets/backup-en.png">
+    <img src="docs/assets/backup-en.gif" width="560" alt="Open the backup folder and locate recent snapshots">
+  </picture>
 </p>
 
 </details>
@@ -158,7 +185,10 @@ After a managed session exits normally, choose **Backups**. Browse by account, p
 On first launch, a Chinese macOS language preference selects Simplified Chinese. Other preferences select English. With the app in front, open **Language** and choose **English** or **简体中文**. The setting takes effect immediately and stays on this Mac. Choose **Follow System** to restore automatic selection.
 
 <p align="center">
-  <img src="docs/assets/language-en.gif" width="560" alt="Change the interface language in the macOS menu bar">
+  <picture>
+    <source type="image/apng" srcset="docs/assets/language-en.png">
+    <img src="docs/assets/language-en.gif" width="560" alt="Change the interface language in the macOS menu bar">
+  </picture>
 </p>
 
 </details>

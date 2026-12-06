@@ -15,7 +15,10 @@
 <p align="center"><a href="https://github.com/9Killer/antigravity-account-assistant/releases/latest">下载与校验</a> &nbsp;·&nbsp; <a href="#start">快速开始</a> &nbsp;·&nbsp; <a href="#guide">操作演示</a> &nbsp;·&nbsp; <a href="docs/development.zh-CN.md">开发指南</a> &nbsp;·&nbsp; <a href="README.en.md">English</a></p>
 
 <p align="center">
-  <img src="docs/assets/menu-switch-zh.gif" width="560" alt="从菜单栏预览第二个账号的额度，确认后绿色勾选移到这个账号">
+  <picture>
+    <source type="image/apng" srcset="docs/assets/menu-switch-zh.png">
+    <img src="docs/assets/menu-switch-zh.gif" width="560" alt="从菜单栏预览第二个账号的额度，确认后绿色勾选移到这个账号">
+  </picture>
 </p>
 
 <p align="center"><sub>蓝框表示正在预览，绿色勾选表示新会话将使用的账号。所有演示均使用示例数据。</sub></p>
@@ -62,7 +65,10 @@ agydesk() {
 选中邮箱，点 **刷新**。左列是五小时额度，右列是本周额度。每张卡片分别显示 Gemini 或第三方模型的剩余比例、重置倒计时和具体时间。若 CLI 没有返回数据，卡片会显示缺失提示，额度仍可能有剩余。
 
 <p align="center">
-  <img src="docs/assets/refresh-zh.gif" width="560" alt="刷新后，Gemini 五小时剩余额度从 78% 变为 72%，更新时间从 10:20 变为 10:25">
+  <picture>
+    <source type="image/apng" srcset="docs/assets/refresh-zh.png">
+    <img src="docs/assets/refresh-zh.gif" width="560" alt="刷新后，Gemini 五小时剩余额度从 78% 变为 72%，更新时间从 10:20 变为 10:25">
+  </picture>
 </p>
 
 ## 更多操作演示
@@ -77,7 +83,10 @@ agydesk() {
 点 **Google 登录**，确认浏览器中的 Google 账号，完成授权后将一次性授权码粘贴回助手。若看到 **重新登录**，请从新的授权页面取得新码。完成后刷新以核对邮箱和套餐。
 
 <p align="center">
-  <img src="docs/assets/signin-zh.gif" width="560" alt="在登录窗口粘贴一次性授权码并刷新">
+  <picture>
+    <source type="image/apng" srcset="docs/assets/signin-zh.png">
+    <img src="docs/assets/signin-zh.gif" width="560" alt="在登录窗口粘贴一次性授权码并刷新">
+  </picture>
 </p>
 
 </details>
@@ -88,7 +97,10 @@ agydesk() {
 点 **添加账号**，助手会创建档案并打开登录窗口。在浏览器里选择另一个账号，完成授权后刷新。新标签会显示该账号的额度，原账号仍有绿色勾选。
 
 <p align="center">
-  <img src="docs/assets/add-zh.gif" width="560" alt="添加第二个账号并预览额度">
+  <picture>
+    <source type="image/apng" srcset="docs/assets/add-zh.png">
+    <img src="docs/assets/add-zh.gif" width="560" alt="添加第二个账号并预览额度">
+  </picture>
 </p>
 
 </details>
@@ -99,7 +111,10 @@ agydesk() {
 依次点选邮箱标签，对照套餐与剩余额度。确认要使用的邮箱后，点 **切换到此账号**。绿色勾选移动后，再启动新对话。
 
 <p align="center">
-  <img src="docs/assets/preview-zh.gif" width="560" alt="在主窗口确认切换，已有会话不受影响">
+  <picture>
+    <source type="image/apng" srcset="docs/assets/preview-zh.png">
+    <img src="docs/assets/preview-zh.gif" width="560" alt="在主窗口确认切换，已有会话不受影响">
+  </picture>
 </p>
 
 </details>
@@ -110,7 +125,10 @@ agydesk() {
 在面板选中邮箱，点 **查看用量详情**，主窗口会显示这个账号的重置时间，也可以手动刷新。点 **打开助手** 则直接返回主窗口。
 
 <p align="center">
-  <img src="docs/assets/details-zh.gif" width="560" alt="从面板跳转到所选账号的额度卡片">
+  <picture>
+    <source type="image/apng" srcset="docs/assets/details-zh.png">
+    <img src="docs/assets/details-zh.gif" width="560" alt="从面板跳转到所选账号的额度卡片">
+  </picture>
 </p>
 
 </details>
@@ -123,7 +141,10 @@ agydesk() {
 在项目目录运行 `agydesk`。保留这个终端，在助手里切换账号，再打开一个已定义该函数的终端，在同一目录运行 `agydesk`。两个账号分别保存对话历史。
 
 <p align="center">
-  <img src="docs/assets/new-zh.gif" width="560" alt="核对当前账号后启动项目会话">
+  <picture>
+    <source type="image/apng" srcset="docs/assets/new-zh.png">
+    <img src="docs/assets/new-zh.gif" width="560" alt="核对当前账号后启动项目会话">
+  </picture>
 </p>
 
 </details>
@@ -134,7 +155,10 @@ agydesk() {
 选回原账号，进入原项目目录，运行 `agydesk -c` 或 `agydesk --continue`。找不到有效记录时会开启新对话。已知会话 ID 时，运行 `agydesk -r <会话ID>`，由助手核对会话归属。
 
 <p align="center">
-  <img src="docs/assets/resume-zh.gif" width="560" alt="在原项目目录执行 agydesk -c">
+  <picture>
+    <source type="image/apng" srcset="docs/assets/resume-zh.png">
+    <img src="docs/assets/resume-zh.gif" width="560" alt="在原项目目录执行 agydesk -c">
+  </picture>
 </p>
 
 </details>
@@ -145,7 +169,10 @@ agydesk() {
 通过助手启动的会话正常退出后，点 **会话备份**，按账号、项目和会话逐级查找。每组最多保留三份经过校验的 SQLite 快照。若尚无备份，检查会话是否已退出、CLI 是否已上报会话 ID。
 
 <p align="center">
-  <img src="docs/assets/backup-zh.gif" width="560" alt="打开备份目录，查看最近的快照">
+  <picture>
+    <source type="image/apng" srcset="docs/assets/backup-zh.png">
+    <img src="docs/assets/backup-zh.gif" width="560" alt="打开备份目录，查看最近的快照">
+  </picture>
 </p>
 
 </details>
@@ -158,7 +185,10 @@ agydesk() {
 首次运行时，助手读取 macOS 的首选语言。中文使用简体中文，其他语言使用英文。让助手成为前台应用，在屏幕顶部的 **语言** 菜单选择 **简体中文** 或 **English**。选择立即生效并保存在本机。选 **跟随系统** 可恢复自动识别。
 
 <p align="center">
-  <img src="docs/assets/language-zh.gif" width="560" alt="在语言菜单中切换界面语言">
+  <picture>
+    <source type="image/apng" srcset="docs/assets/language-zh.png">
+    <img src="docs/assets/language-zh.gif" width="560" alt="在语言菜单中切换界面语言">
+  </picture>
 </p>
 
 </details>
