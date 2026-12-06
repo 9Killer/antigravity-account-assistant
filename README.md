@@ -8,6 +8,10 @@
 
 适用于 macOS 13 及以上版本。需要单独安装 Antigravity CLI 和 Xcode Command Line Tools。应用界面为简体中文。
 
+![Antigravity 账号助手主窗口，显示两个示例账号以及 5 小时和本周的剩余额度](docs/assets/agydesk-v1-preview.png)
+
+*界面预览 · 账号、邮箱和额度均为示例数据。*
+
 ## 主要功能
 
 | 想做什么 | 怎么操作 |

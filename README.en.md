@@ -8,6 +8,10 @@ AgyDesk is a macOS menu bar app for people who use multiple Antigravity CLI acco
 
 Requires macOS 13 or later, Antigravity CLI, and Xcode Command Line Tools. The interface is in Simplified Chinese.
 
+![The Antigravity Account Assistant window showing two demo accounts and their five-hour and weekly quota buckets](docs/assets/agydesk-v1-preview.png)
+
+*Interface preview · The accounts, email addresses and quotas shown are fictional.*
+
 ## Features
 
 | To do this | Use this workflow |
