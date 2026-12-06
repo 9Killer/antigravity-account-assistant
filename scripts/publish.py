@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import plistlib
+import re
 import subprocess
 import tempfile
 import zipfile
@@ -87,15 +88,24 @@ def plan(tags, releases, tag, sha):
     return latest
 
 
-def notes(tag, previous):
-    path = ROOT / "docs" / "releases" / (tag + ".md")
-    if path.is_file():
-        text = path.read_text().strip()
-        require(text and "## 中文" in text and "## English" in text, "Missing bilingual release notes")
-        return text
-    compare = f"https://github.com/{REPO}/compare/{previous}...{tag}"
-    return (f"## 中文\n\n[查看自 {previous} 以来的改动]({compare})\n\n"
-            f"## English\n\n[Changes since {previous}]({compare})")
+NOTES = ROOT / "docs" / "releases"
+HEADER = ROOT / ".github" / "release-header.md"
+
+
+def notes(tag, sha, archive):
+    path = NOTES / (tag + ".md")
+    require(path.is_file(), f"Missing bilingual changes in {path}")
+    text = path.read_text(encoding="utf-8").strip()
+    headings = re.findall(r"^#{1,2}[ \t]+.*$", text, re.MULTILINE)
+    require(text.startswith("## 中文\n") and headings == ["## 中文", "## English"],
+            "Provide only ## 中文 followed by ## English")
+    zh, en = text[len("## 中文"):].split("\n## English", 1)
+    require(zh.strip() and en.strip(), "Both languages need release changes")
+    require("img.shields.io/" not in text and "docs/assets/banner" not in text,
+            "The release header is added automatically")
+    header = HEADER.read_text(encoding="utf-8").strip().format(
+        repo=REPO, tag=tag, sha=sha, archive=archive)
+    return f"{header}\n\n## 简体中文\n\n{zh.strip()}\n\n## English\n\n{en.strip()}"
 
 
 def verify_assets(release, files):
@@ -122,16 +132,21 @@ def publish(info, files):
     prev_info = plistlib.loads(command("git", "show", tags[previous] + ":src/Info.plist").encode())
     require(int(info["CFBundleVersion"]) == int(prev_info["CFBundleVersion"]) + 1,
             "Increment the internal build number once")
+    body = notes(tag, sha, files[0].name)
     draft = next((r for r in releases if r["draft"] and r["tag_name"] == tag), None)
     if not draft:
         draft = api("releases", tag_name=tag, target_commitish=sha, draft=True,
-                    name=tag, prerelease=False, body=notes(tag, previous))
+                    name=tag, prerelease=False, body=body)
     path = f"releases/{draft['id']}"
     require(draft["draft"] and draft["target_commitish"] == sha, "Unexpected release target")
+    require((draft.get("body") or "").replace("\r\n", "\n").strip() == body,
+            "Draft notes differ from the release commit. Review before retrying.")
     require({a["name"] for a in draft["assets"]} <= {p.name for p in files}, "Unexpected draft assets")
     command("gh", "release", "upload", tag, *map(str, files), "--repo", REPO, "--clobber")
     uploaded = api(path)
     verify_assets(uploaded, files)
+    require((uploaded.get("body") or "").replace("\r\n", "\n").strip() == body,
+            "Draft notes changed during upload")
     require(uploaded["draft"] and uploaded["tag_name"] == uploaded["name"] == tag
             and uploaded["target_commitish"] == sha and not uploaded["prerelease"],
             "Draft changed during upload")

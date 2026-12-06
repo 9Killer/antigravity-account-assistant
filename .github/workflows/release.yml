@@ -6,6 +6,7 @@ on:
     paths:
       - src/Info.plist
       - .github/workflows/release.yml
+      - .github/release-header.md
       - scripts/publish.py
       - scripts/package.sh
       - scripts/build.sh

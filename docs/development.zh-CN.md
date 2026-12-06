@@ -60,7 +60,7 @@ open "build/Antigravity 账号助手.app"
    /usr/bin/python3 -B scripts/release.py
    ```
 
-2. 将应用改动、版本文件和 `docs/releases/vX.Y.md` 一起提交并推送到 `main`。版本说明用 `## 中文` 和 `## English` 两节，只列本次变化。缺少说明文件时，工作流会提供中英文的版本差异链接。小版本从 0 递增到 9，再进位到下一主版本，如 `v1.9` → `v2.0`。
+2. 将应用改动、版本文件和 `docs/releases/vX.Y.md` 一起提交并推送到 `main`。版本说明用 `## 中文` 和 `## English` 两节，只列本次变化。工作流会从 [发布页头模板](../.github/release-header.md) 自动添加横幅、六枚徽章、下载与校验链接、构建源码链接和语言导航。只需写中英文更新内容，省略项目介绍、安装步骤和重复页头。如缺少说明文件或某种语言的内容，工作流会在创建草稿前停止。补齐说明后可在 Actions 中对 `main` 手动运行发布流程。小版本从 0 递增到 9，再进位到下一主版本，如 `v1.9` → `v2.0`。
 3. [GitHub Actions](https://github.com/9Killer/antigravity-account-assistant/actions/workflows/release.yml) 在 Apple 芯片的 macOS 环境运行测试，重新构建并进行本地临时签名，解压检查文件清单、签名和架构。工作流先将 ZIP 与 SHA-256 文件上传到草稿，核对两份附件的摘要后再发布。GitHub 在发布时为本次提交创建同名标签。无需手动推送标签、上传附件或配置个人令牌。
 4. 等待工作流成功，检查版本页的两个附件和标签指向，再运行前两条命令复核。若上传中断，在 Actions 中重新运行原任务，复用同一提交的草稿。遇到标签冲突或版本不匹配时先排查，避免重新递增版本或移动标签。
 

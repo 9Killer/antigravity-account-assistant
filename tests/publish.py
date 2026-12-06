@@ -19,14 +19,17 @@ class Publication(unittest.TestCase):
         self.info = dict(CFBundleShortVersionString="1.1", CFBundleVersion="4")
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.files = [Path(tmp.name) / name for name in ("test.zip", "test.zip.sha256")]
+        self.notes = Path(tmp.name) / "v1.1.md"
+        self.notes.write_text("## 中文\n\n- 修复按钮文字截断。\n\n## English\n\n- Fix clipped button labels.")
+        self.files = [Path(tmp.name) / ("AgyDesk-1.1-arm64.zip" + ext) for ext in ("", ".sha256")]
         for f in self.files:
             f.write_bytes(f.name.encode())
         self.interrupt = False
         self.corrupt = False
         self.created = 0
         self.uploads = 0
-        mocks = [patch.dict(os.environ, GITHUB_REF="refs/heads/main", GITHUB_SHA="new",
+        mocks = [patch.object(ci, "NOTES", Path(tmp.name)),
+                 patch.dict(os.environ, GITHUB_REF="refs/heads/main", GITHUB_SHA="new",
                             GITHUB_REPOSITORY=ci.REPO, BEFORE_SHA="old"),
                  patch.object(ci, "pages", self.pages), patch.object(ci, "command", self.command),
                  patch.object(ci, "api", self.api)]
@@ -76,14 +79,37 @@ class Publication(unittest.TestCase):
         self.assertEqual(self.tags, {"v1.0": "old", "v1.1": "new"})
         self.assertEqual((self.created, self.uploads), (1, 1))
 
+        body = self.releases[-1]["body"]
+        self.assertEqual(body.count("img.shields.io/"), 6)
+        self.assertIn("/new/docs/assets/banner.png", body)
+        self.assertIn("/blob/v1.1/LICENSE", body)
+        self.assertIn("/tree/v1.1", body)
+        self.assertNotIn("v1.0", body)
+        for f in self.files:
+            self.assertIn("/releases/download/v1.1/" + f.name + '"', body)
+        self.assertTrue(body.endswith(self.notes.read_text().replace("## 中文", "## 简体中文")))
+
+    def test_require_bilingual_changes_before_creating_draft(self):
+        self.notes.unlink()
+        with self.assertRaises(ValueError):
+            ci.publish(self.info, self.files)
+        for text in ("## 中文\n\n## English\nFix", "## 中文\n改动\n## English",
+                     "intro\n## 中文\n改动\n## English\nFix", "## 中文\n改动\n## English\nFix\n## Extra"):
+            self.notes.write_text(text)
+            with self.assertRaises(ValueError):
+                ci.publish(self.info, self.files)
+        self.assertEqual(self.created, 0)
+
     def test_retry(self):
         self.interrupt = True
         with self.assertRaises(RuntimeError):
             ci.publish(self.info, self.files)
         self.assertNotIn("v1.1", self.tags)
         self.interrupt = False
+        self.releases[-1]["body"] = self.releases[-1]["body"].replace("\n", "\r\n")
         ci.publish(self.info, self.files)
         self.assertEqual(self.created, 1)
+        self.assertEqual(self.releases[-1]["body"].count("docs/assets/banner.png"), 1)
 
     def test_bad_digest_and_conflict(self):
         self.corrupt = True
