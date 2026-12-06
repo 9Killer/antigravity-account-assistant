@@ -47,6 +47,6 @@ open "build/Antigravity 账号助手.app"
 
 ## 发布
 
-运行 `./scripts/package.sh`，它会从源码重新构建、校验签名、仅压缩应用目录，在 `build/` 生成 ZIP 和校验文件。在临时目录解压后，再用 `codesign --verify --deep --strict "Antigravity 账号助手.app"` 验证。对照清单检查 ZIP，仅应有可执行文件、Info.plist、签名、图标、四个 Python 模块和许可证。将验证过的 ZIP 和校验文件放入 `downloads/`，同步更新两份 README 的下载链接。
+运行 `./scripts/package.sh`，它会从源码重新构建、校验签名、仅压缩应用目录，在 `build/` 生成 ZIP 和校验文件。在临时目录解压后，再用 `codesign --verify --deep --strict "Antigravity 账号助手.app"` 验证。对照清单检查 ZIP，仅应有可执行文件、Info.plist、签名、图标、四个 Python 模块和许可证。将验证过的 ZIP 和校验文件放入 `downloads/`，把两者附到对应标签的 GitHub Release，并同步更新两份 README 的下载链接。
 
 所有运行数据都应留在发布树之外。特别注意独立档案里的 OAuth 文件、包含邮箱的身份缓存、可能包含完整对话的数据库及备份、用户偏好、shell 配置和日志。报告问题时请提供版本、架构、操作步骤和脱敏错误信息。公开包使用系统图形替代第三方品牌位图，并直接调用 Python 和 CLI，不读取开发机私有的代理函数。

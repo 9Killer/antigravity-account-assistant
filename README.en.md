@@ -1,36 +1,44 @@
+![AgyDesk · Antigravity CLI account assistant for the macOS menu bar](docs/assets/agydesk.svg)
+
 # Antigravity Account Assistant
 
-[简体中文](README.md) · [Developer guide](docs/development.en.md) · [中文开发指南](docs/development.zh-CN.md)
+Check how much quota each account has left from the Mac menu bar, then choose which account to use for your next terminal session. Chats already open keep running under their original account.
 
-A macOS menu bar app for people who use more than one Antigravity CLI account. Preview an account’s plan and remaining quota before choosing it for your next terminal session. Sessions already open keep the account they started with. The interface is in Simplified Chinese.
+**[Download for macOS ↓](https://github.com/9Killer/antigravity-account-assistant/releases/download/v1.0/AgyDesk-1.0-arm64.zip)** · [Release notes](https://github.com/9Killer/antigravity-account-assistant/releases/tag/v1.0) · [Developer guide](docs/development.en.md) · [简体中文](README.md)
 
-| Task | In the app |
+`v1.0`　`Apple Silicon`　`macOS 13+`　`MIT`
+
+## From the menu bar to the terminal
+
+| To do this | Use this workflow |
 | --- | --- |
-| Add an account | Choose 添加账号, authorize on Google's own page, and paste the one-time code into the assistant. |
-| Check usage | Choose 刷新 to read the plan, quota buckets, reset times and last update reported by the CLI. Missing values appear as a dash. |
-| Switch or resume | Select an account, choose 切换到此账号, and start a session through the terminal entry point below. Pass `-c` to resume that account’s last session in the current project. |
-| Find backups | After a managed chat exits normally, choose 会话备份 to open its local SQLite snapshots in Finder. The assistant keeps up to three per account, project and conversation. |
+| Check quota | Select an account to preview it. Choose 刷新 (Refresh) for its CLI-reported plan, remaining quota and reset times. Previewing leaves the active account unchanged. |
+| Switch accounts | Choose 切换到此账号 (Switch to this account), then start a session in your project directory using the command below. Each account keeps its own chat history. |
+| Resume work | Run `agydesk -c` to reopen that account’s last conversation in the current directory. |
+| Find a snapshot | After a managed chat exits normally, choose 会话备份 (Chat backups) to open Finder. The assistant keeps up to three snapshots per account, project and conversation. |
 
-## Install and run
+## First run
 
-1. Use macOS 13 or later with Xcode Command Line Tools supplying `/usr/bin/python3`. Install the Antigravity CLI separately. The assistant checks `/opt/homebrew/bin/agy`, then `/usr/local/bin/agy`.
-2. On Apple Silicon, download the [4.7 application](downloads/AgyDesk-4.7-arm64.zip?raw=1) and its [SHA-256 checksum](downloads/AgyDesk-4.7-arm64.zip.sha256?raw=1). In the download directory, run `shasum -a 256 -c AgyDesk-4.7-arm64.zip.sha256`. The bundle is ad-hoc signed and has no Apple notarization. If Gatekeeper blocks it, [build from source](docs/development.en.md). Intel Macs require a local build and have not been tested.
-3. Unzip the application into Applications. Open it, sign in, then choose 刷新 to fetch usage.
-4. From your project directory, run the following command. Calling the original CLI directly uses its own environment. The assistant leaves your shell startup files and the installed CLI untouched.
+1. **Prepare your Mac.** Install Xcode Command Line Tools for `/usr/bin/python3`, and install the Antigravity CLI separately. The assistant looks for `/opt/homebrew/bin/agy`, then `/usr/local/bin/agy`.
+2. **Download and verify.** Save the application ZIP and its [SHA-256 file](https://github.com/9Killer/antigravity-account-assistant/releases/download/v1.0/AgyDesk-1.0-arm64.zip.sha256) in the same directory. Run the command below. After it prints `OK`, unzip the application and move it to Applications.
 
-```sh
-/usr/bin/python3 -B "/Applications/Antigravity 账号助手.app/Contents/Resources/engine.py" terminal
-```
+   ```sh
+   shasum -a 256 -c AgyDesk-1.0-arm64.zip.sha256
+   ```
+3. **Sign in.** Open the assistant, choose Google 登录, authorize on Google's page, then paste the one-time code into the assistant and choose 刷新 (Refresh). To add another account, choose 添加账号.
+4. **Start a chat.** Define this shortcut in a terminal in your project directory, then run `agydesk`. The function lasts for the current shell session and leaves the original `agy` command unchanged.
 
-For a shorter command in the current shell, define a function. This example resumes a chat.
+   ```sh
+   agydesk() {
+     /usr/bin/python3 -B "/Applications/Antigravity 账号助手.app/Contents/Resources/engine.py" terminal "$@"
+   }
+   agydesk
+   ```
 
-```sh
-agydesk() { /usr/bin/python3 -B "/Applications/Antigravity 账号助手.app/Contents/Resources/engine.py" terminal "$@"; }
-agydesk -c
-```
+> The download is for Apple Silicon and the interface is in Simplified Chinese. The app is ad-hoc signed and has no Apple notarization. If Gatekeeper blocks the download, follow the [source build instructions](docs/development.en.md). Intel Macs have not been tested.
 
 ## Privacy and license
 
-Account identifiers, usage caches and conversation backups stay on the Mac. The CLI may store login tokens as files inside isolated profiles. Keep `~/Library/Application Support/AgyDesk/`, CLI settings, keychain exports, real conversations and account screenshots private. Google sign-in and usage checks still require the CLI to contact its providers.
+Account identifiers, cached quota data and conversation backups stay on your Mac. Isolated profiles can contain CLI login tokens, and backups can contain complete conversations. Keep `~/Library/Application Support/AgyDesk/`, CLI settings, keychain exports and account screenshots private. Sign-in and quota checks still require the CLI to contact its providers.
 
-This independent project is unaffiliated with Google. Its source is available under the [MIT License](LICENSE). The Antigravity CLI is a separate dependency and is excluded from the download.
+This independent project is unaffiliated with Google. The source uses the [MIT License](LICENSE). The Antigravity CLI is distributed separately.
