@@ -12,7 +12,7 @@ Requires macOS 13 or later, Antigravity CLI, and Xcode Command Line Tools. On fi
 
 <img src="docs/assets/agydesk-v1-refresh-en.gif" width="560" alt="Refreshing updates the five-hour Gemini quota from 78% to 72% and the last update from 10:20 to 10:25.">
 
-*The accounts, email addresses and quotas are fictional. Both demos show the English interface in v1.0 build 2.*
+*The accounts, email addresses and quotas are fictional. Both demos show the English interface in v1.0 build 3.*
 
 ### Switch accounts from the menu bar
 

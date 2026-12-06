@@ -204,6 +204,18 @@ final class DeskButton: HoverButton {
     private var spinTimer: Timer?
     private var spinStart: TimeInterval?
 
+    private var titleFont: NSFont {
+        .systemFont(ofSize:style == .primary ? 14 : 13,
+                    weight:(style == .primary || style == .chosen) ? .semibold : .medium)
+    }
+
+    // Use the same font and spacing for measurement and drawing. A text-field
+    // cell would add its own insets and truncate titles inside a measured frame.
+    var minimumTitleWidth: CGFloat {
+        let label = ceil((title as NSString).size(withAttributes:[.font:titleFont]).width)
+        return label + (symbol.isEmpty ? 0 : 25) + 16
+    }
+
     func setSpinning(_ spinning:Bool) {
         guard spinning != (spinTimer != nil) else { return }
         spinTimer?.invalidate()
@@ -240,7 +252,7 @@ final class DeskButton: HoverButton {
         if style == .neutral || style == .google { edge.setStroke(); path.stroke() }
         if style == .destructive { color.withAlphaComponent(0.27).setStroke(); path.stroke() }
         if isHighlighted { NSColor.gray.withAlphaComponent(0.15).setFill(); path.fill() }
-        let font = NSFont.systemFont(ofSize: primary ? 14 : 13, weight: (primary || style == .chosen) ? .semibold : .medium)
+        let font = titleFont
         let attrs: [NSAttributedString.Key:Any] = [.font:font,.foregroundColor:color]
         let titleSize = (title as NSString).size(withAttributes:attrs)
         let iconWidth:CGFloat = symbol.isEmpty ? 0 : 17
@@ -269,11 +281,8 @@ final class DeskButton: HoverButton {
             plus.move(to:NSPoint(x:badge.midX,y:badge.midY-3)); plus.line(to:NSPoint(x:badge.midX,y:badge.midY+3))
             NSColor.white.setStroke(); plus.lineWidth = 1.4; plus.stroke()
         }
-        let text = NSTextFieldCell(textCell:title)
-        text.font = font; text.textColor = color
-        text.lineBreakMode = .byTruncatingTail
-        let x=start+iconWidth+gap
-        text.draw(withFrame:NSRect(x:x,y:bounds.midY-titleSize.height/2,width:max(1,bounds.width-x-5),height:titleSize.height+2),in:self)
+        let point = NSPoint(x:round(start + iconWidth + gap), y:round(bounds.midY - titleSize.height/2))
+        (title as NSString).draw(at:point, withAttributes:attrs)
     }
 }
 

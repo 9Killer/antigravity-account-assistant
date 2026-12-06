@@ -234,12 +234,20 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         sync.symbol = "arrow.triangle.2.circlepath"
         sync.iconTint = adaptive(0x2469D7,0x80B2FF)
         sync.target = self; sync.action = #selector(refreshUsage)
-        put(sync,in:page,252,51,84,36)
         let backup = button(L("会话备份", "Backups"),"archivebox.fill",#selector(backups),.google)
         backup.iconTint = adaptive(0x21804D,0x83D6A4)
-        put(backup,in:page,344,51,100,36)
-        put(button(L("添加账号", "Add account"),"google-add",#selector(addAccount),.google),in:page,452,51,108,36)
-        put(button(L("Google 登录", "Sign in"),"google-g",#selector(login),.google),in:page,568,51,120,36)
+        let add = button(L("添加账号", "Add account"),"google-add",#selector(addAccount),.google)
+        let signIn = button(L("Google 登录", "Sign in"),"google-g",#selector(login),.google)
+        let controls = [sync, backup, add, signIn]
+        let widths = controls.map { $0.minimumTitleWidth }
+        let free = 436 - 3 * 8 - widths.reduce(0, +)
+        var x: CGFloat = 252
+        for (i, control) in controls.enumerated() {
+            let width: CGFloat = UILanguage.current == "zh" ? [84,100,108,120][i] :
+                (i == 3 ? 688 - x : widths[i] + floor(free/4))
+            put(control,in:page,x,51,width,36)
+            x += width + 8
+        }
         accountStrip.drawsBackground = false; accountStrip.hasHorizontalScroller = true
         accountStrip.scrollerStyle = .overlay; accountStrip.autohidesScrollers = true
         put(accountStrip,in:page,32,111,515,42); accountStrip.documentView = chipRow
@@ -299,8 +307,9 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         for label in [status,feedback] {
             label.font = .systemFont(ofSize:12)
             label.textColor = muted
-            label.maximumNumberOfLines = 1
-            label.lineBreakMode = .byTruncatingTail
+            label.maximumNumberOfLines = 0
+            label.cell?.wraps = true
+            label.lineBreakMode = .byWordWrapping
             put(label,in:page,32,0,656,19)
             label.onChange = { [weak self] in self?.layoutUsageFooter() }
         }
@@ -313,8 +322,10 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         for label in [status,feedback] {
             label.isHidden = label.stringValue.isEmpty
             if !label.isHidden {
-                label.setFrameOrigin(NSPoint(x:32,y:nextY))
-                nextY += 20
+                let size = label.cell?.cellSize(forBounds:NSRect(x:0,y:0,width:656,height:10000))
+                let h = max(19,ceil(size?.height ?? 19))
+                label.frame = NSRect(x:32,y:nextY,width:656,height:h)
+                nextY += h + 1
             }
         }
         let height = nextY + 4
@@ -530,7 +541,9 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
                 watermark.alphaValue = 0.22
                 put(watermark,in:box,CGFloat(249 - (brands.count-1-offset)*52),27,50,50)
             }
-            put(text(card.1,16,.semibold),in:box,15,10,168,22)
+            let title = text(card.1,16,.semibold)
+            title.toolTip = card.1
+            put(title,in:box,15,10,184,22)
             if i < 4 {
                 let period = text(i < 2 ? "Google" : "Claude / GPT",12,.medium,muted)
                 period.alignment = .right
@@ -561,7 +574,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         updatedAtRow.isHidden = checking
         guard !checking else { return }
 
-        let title: String
+        var title: String
         let icon: String
         var detail: String? = nil
         if let notice = switchNotice {
@@ -569,20 +582,25 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             icon = notice.title == L("账号已切换", "Account switched") ? "checkmark.circle" : "exclamationmark.circle"
             detail = notice.detail
         } else if loginRequired.contains(id) {
-            title = identities[id] == nil ? L("请登录此账号", "Sign in to this account") : L("此账号需要重新登录", "Sign in again")
+            title = identities[id] == nil ? L("请登录此账号", "Sign in required") : L("此账号需要重新登录", "Sign in again")
             icon = "person.crop.circle.badge.exclamationmark"
         } else if let date = viewedUsageDate {
-            title = L("上次更新 ", "Updated ") + QuotaUpdateTime.label(for:date)
+            let stamp = QuotaUpdateTime.label(for:date)
+            title = L("上次更新 ", "Updated ") + stamp
+            if (title as NSString).size(withAttributes:[.font:quotaTimeFont]).width > 126 {
+                detail = title
+                title = stamp
+            }
             icon = "clock.arrow.circlepath"
         } else if let result = probeResults[id], result != 0 {
-            title = L("刷新失败 · 可重试", "Refresh failed · Try again")
+            title = L("刷新失败 · 可重试", "Refresh failed")
             icon = "exclamationmark.circle"
         } else if probeResults[id] == 0 {
-            title = L("已登录 · 未返回额度", "Signed in · No quota reported")
+            title = L("已登录 · 未返回额度", "No quota reported")
             icon = "tray"
             detail = L("Antigravity CLI 未返回套餐名称和可用额度。", "Antigravity CLI did not report a plan or quota.")
         } else {
-            title = L("暂无缓存用量 · 可刷新", "Refresh to check usage")
+            title = L("暂无缓存用量 · 可刷新", "Check usage")
             icon = "tray"
         }
         if updatedAt.stringValue != title {
@@ -847,7 +865,9 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
                 card.fill = quotaCardFills[index]
                 put(card,in:grid,CGFloat(periodIndex*228),CGFloat(groupIndex*68),220,62)
                 addWater(to:card,row:row,index:index)
-                let heading = text(group.title+" · "+period.title,11,.semibold)
+                let groupLabel = group.key == "3p" ? L("第三方模型", "Third-party") : group.title
+                let heading = text(groupLabel+" · "+period.title,11,.semibold)
+                heading.toolTip = group.title+" · "+period.title
                 put(heading,in:card,11,7,139,16)
                 let amount = text(value,13,.semibold)
                 amount.font = .monospacedDigitSystemFont(ofSize:13,weight:.semibold)
