@@ -8,13 +8,15 @@ AgyDesk is a macOS menu bar app for people who use multiple Antigravity CLI acco
 
 Requires macOS 13 or later, Antigravity CLI, and Xcode Command Line Tools. The interface is in Simplified Chinese.
 
-![The Antigravity Account Assistant window showing two demo accounts and their five-hour and weekly quota buckets](docs/assets/agydesk-v1-preview.png)
+### Refresh quota in the main window
 
-*Interface preview · The accounts, email addresses and quotas shown are fictional.*
+<img src="docs/assets/agydesk-v1-refresh.gif" width="560" alt="Refreshing updates the five-hour Gemini quota from 78% to 72% and the last update from 10:20 to 10:25.">
+
+*The accounts, email addresses and quotas are fictional. Both demos use the icons bundled with the local build. Some icons in the public download look different.*
 
 ### Switch accounts from the menu bar
 
-![Animated walkthrough of opening the menu bar panel, previewing a demo account, and applying the switch](docs/assets/agydesk-v1-menu-switch.gif)
+<img src="docs/assets/agydesk-v1-menu-switch.gif" width="440" alt="Previewing a demo account in the menu bar and confirming the switch.">
 
 Select an account to preview its quota. Choose **切换到此账号** (Switch to this account) to move the checkmark and use that account for new sessions. Open chats keep their original account. All email addresses and quotas in this demo are fictional.
 

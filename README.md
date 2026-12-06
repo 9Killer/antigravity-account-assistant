@@ -8,13 +8,15 @@
 
 适用于 macOS 13 及以上版本。需要单独安装 Antigravity CLI 和 Xcode Command Line Tools。应用界面为简体中文。
 
-![Antigravity 账号助手主窗口，显示两个示例账号以及 5 小时和本周的剩余额度](docs/assets/agydesk-v1-preview.png)
+### 在主窗口刷新额度
 
-*界面预览 · 账号、邮箱和额度均为示例数据。*
+<img src="docs/assets/agydesk-v1-refresh.gif" width="560" alt="点击刷新后，Gemini 五小时剩余额度从 78% 更新到 72%，上次更新时间从 10:20 变为 10:25。">
+
+*账号、邮箱和额度均为示例数据。两段演示使用本机版自带的图标；公开下载包的部分图标外观不同。*
 
 ### 从菜单栏切换账号
 
-![菜单栏账号切换演示：点击助手图标，选择示例账号，再点击「切换到此账号」](docs/assets/agydesk-v1-menu-switch.gif)
+<img src="docs/assets/agydesk-v1-menu-switch.gif" width="440" alt="从菜单栏选择示例账号，预览额度，然后确认切换。">
 
 点选账号可以先查看额度，点击「切换到此账号」后，勾选标记才会移到该账号。已打开的会话继续使用原账号。动图中的邮箱和额度均为示例。
 
