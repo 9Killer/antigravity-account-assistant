@@ -48,6 +48,8 @@ open "build/Antigravity 账号助手.app"
 
 ## 发布
 
-运行 `./scripts/package.sh`，它会从源码重新构建、校验签名、仅压缩应用目录，在 `build/` 生成 ZIP 和校验文件。在临时目录解压后，再用 `codesign --verify --deep --strict "Antigravity 账号助手.app"` 验证。对照清单检查 ZIP，仅应有可执行文件、Info.plist、签名、图标、五个 Python 模块、两份应用名称翻译、许可证和品牌标识说明。将验证过的 ZIP 和校验文件放入 `downloads/`，把两者附到对应标签的 GitHub Release，并同步更新两份 README 的下载链接。
+每次对外更新前先运行 `git fetch --tags`，再运行 `/usr/bin/python3 -B scripts/release.py`。脚本根据最新正式标签自动递增版本与构建号，完成打包并校验 SHA-256。小版本从 0 到 9，下一次主版本加一、小版本归零。加 `--dry-run` 可预览。发布标签创建前重复执行会复用待发布版本。使用 `/usr/bin/python3 -B tests/release_version.py` 测试进位。后续发布说明只列出与上一版相比的变化，分别用中英文撰写。
+
+如需按当前版本重新打包，运行 `./scripts/package.sh`，它会从源码重新构建、校验签名、仅压缩应用目录，在 `build/` 生成 ZIP 和校验文件。在临时目录解压后，再用 `codesign --verify --deep --strict "Antigravity 账号助手.app"` 验证。对照清单检查 ZIP，仅应有可执行文件、Info.plist、签名、图标、五个 Python 模块、两份应用名称翻译、许可证和品牌标识说明。将验证过的 ZIP 和校验文件放入 `downloads/`，把两者附到对应标签的 GitHub Release，两份 README 均使用最新发布页的固定链接。
 
 所有运行数据都应留在发布树之外。特别注意独立档案里的 OAuth 文件、包含邮箱的身份缓存、可能包含完整对话的数据库及备份、用户偏好、shell 配置和日志。报告问题时请提供版本、架构、操作步骤和脱敏错误信息。公开包包含演示中的品牌图标，并直接调用 Python 和 CLI，不读取开发机私有的代理函数。
