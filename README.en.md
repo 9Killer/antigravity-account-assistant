@@ -11,7 +11,7 @@
   <a href="https://github.com/9Killer/antigravity-account-assistant/stargazers" title="GitHub stars"><img src="https://img.shields.io/github/stars/9Killer/antigravity-account-assistant?style=flat&amp;labelColor=334155&amp;label=Stars&amp;color=BE650E&amp;logo=github&amp;logoColor=white" alt="GitHub stars"></a>
 </p>
 
-<p align="center"><strong>Compare Antigravity CLI quotas in the macOS menu bar and choose an account for your next chat.</strong></p>
+<p align="center"><strong>Check Antigravity CLI quotas and reset times, then switch accounts from the macOS menu bar.</strong></p>
 
 <p align="center"><a href="https://github.com/9Killer/antigravity-account-assistant/releases/latest">Download &amp; verify</a> &nbsp;·&nbsp; <a href="#ai-setup">AI setup</a> &nbsp;·&nbsp; <a href="#start">Quick start</a> &nbsp;·&nbsp; <a href="#guide">Walkthroughs</a> &nbsp;·&nbsp; <a href="docs/development.en.md">Developer guide</a> &nbsp;·&nbsp; <a href="README.md">简体中文</a></p>
 
@@ -24,7 +24,9 @@
 
 <p align="center"><sub>A blue outline indicates the preview. The green checkmark identifies the active account. All demos use fictional data.</sub></p>
 
-Click the menu bar icon and select an email to see cached quota and the last update. Choose **Use account** to confirm, or click outside the panel to keep your selection unchanged. **Open chats keep their original account.**
+Antigravity Account Assistant is an account switcher and quota monitor for Google Antigravity CLI on Apple silicon Macs. Use work and personal accounts in the same project with separate chat histories. The app automatically backs up each chat locally when a session started through the assistant exits normally and reports its session ID.
+
+Click the menu bar icon and select an email to see the cached quota and when it was last updated. Choose **Use account** to switch, or click outside the panel to dismiss the preview. **Only new sessions use the selected account. Open chats keep their original account.**
 
 <a id="ai-setup"></a>
 
@@ -73,7 +75,7 @@ agydesk() {
 
 <a id="guide"></a>
 
-## Check quota and reset times
+## Check Antigravity CLI quotas and reset times
 
 Select an email and click **Refresh**. The left column shows five-hour limits and the right shows weekly limits. Each Gemini or third-party card shows the percentage remaining, a countdown and the reset time. A missing value means the CLI did not report a balance.
 
@@ -88,7 +90,7 @@ Select an email and click **Refresh**. The left column shows five-hour limits an
 
 Expand a task for instructions and a GIF. The sign-in sheet, system menus, Terminal and Finder sequences illustrate the workflow.
 
-### Accounts and menu bar
+### Manage multiple accounts and switch from the menu bar
 
 <details>
 <summary><strong>Sign in or renew authorization</strong></summary>
@@ -146,7 +148,7 @@ Select an email in the panel and choose **Usage details** to see its reset times
 
 </details>
 
-### Terminal and backups
+### Session isolation and automatic backups
 
 <details>
 <summary><strong>Use two accounts in the same project</strong></summary>

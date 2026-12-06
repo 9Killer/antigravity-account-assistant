@@ -2,6 +2,15 @@
 
 [English](development.en.md) · [项目首页](../README.md)
 
+## 维护项目简介和搜索关键词
+
+功能、平台支持或产品名称变化时，同步检查 GitHub 仓库的 **About**、**Topics** 和中英文 README 开头。
+
+- 简介先写产品名和平台，再说明用户能完成的操作。用自然的中英文描述同一组功能，例如「多账号切换」和「account switching」。
+- Topics 优先覆盖产品、用途、平台和技术栈。使用小写英文，多个单词用连字符连接。移除过时标签，避免堆砌同义词或加入无关品牌。
+- 对照实际界面核实描述。菜单栏预览显示缓存额度，切换只影响新会话。保留独立项目声明。
+- 保存后在 GitHub 仓库首页核对简介和标签，检查两份 README 的导航、徽章和演示。单独更新这些内容无需发版。
+
 ## 从源码构建
 
 构建机需要 macOS、Xcode Command Line Tools、Swift 编译器和系统 Python 3.8 或更高版本。不依赖 pip 或 Swift Package Manager。构建和自动化测试都不需要 Google 账号或真实 CLI。以下命令从仓库根目录执行。

@@ -2,6 +2,15 @@
 
 [简体中文](development.zh-CN.md) · [Project overview](../README.en.md)
 
+## Maintain search keywords and the project description
+
+When features, supported platforms or product names change, review GitHub **About**, **Topics** and the opening sections of both READMEs together.
+
+- Name the product and platform, then explain what users can do. Describe the same tasks in natural English and Chinese, such as “account switching” and “多账号切换”.
+- Choose lowercase, hyphenated topics for the product, use cases, platform and technology stack. Remove outdated terms and avoid keyword lists or unrelated brands.
+- Check claims against the UI. The menu bar previews cached quota and switching affects only new sessions. Keep the independent project disclosure.
+- Verify the public description and topics on GitHub, then check navigation, badges and demos in both READMEs. Metadata and documentation edits alone do not require a release.
+
 ## Build from a checkout
 
 Use a Mac with Xcode Command Line Tools, a Swift compiler and system Python 3.8 or later. The project has no pip or Swift Package Manager dependencies. Compilation and automated tests work without a Google account or a real CLI. Run these commands from the repository root.

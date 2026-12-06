@@ -11,7 +11,7 @@
   <a href="https://github.com/9Killer/antigravity-account-assistant/stargazers" title="GitHub Star 数量"><img src="https://img.shields.io/github/stars/9Killer/antigravity-account-assistant?style=flat&amp;labelColor=334155&amp;label=Stars&amp;color=BE650E&amp;logo=github&amp;logoColor=white" alt="GitHub Star 数量"></a>
 </p>
 
-<p align="center"><strong>在菜单栏比较 Antigravity CLI 账号的剩余额度，为下一次对话选择账号。</strong></p>
+<p align="center"><strong>在 macOS 菜单栏管理多个 Antigravity CLI 账号，查额度、看重置时间、切换账号。</strong></p>
 
 <p align="center"><a href="https://github.com/9Killer/antigravity-account-assistant/releases/latest">下载与校验</a> &nbsp;·&nbsp; <a href="#ai-setup">AI 安装</a> &nbsp;·&nbsp; <a href="#start">快速开始</a> &nbsp;·&nbsp; <a href="#guide">操作演示</a> &nbsp;·&nbsp; <a href="docs/development.zh-CN.md">开发指南</a> &nbsp;·&nbsp; <a href="README.en.md">English</a></p>
 
@@ -24,7 +24,9 @@
 
 <p align="center"><sub>蓝框表示正在预览，绿色勾选表示新会话将使用的账号。所有演示均使用示例数据。</sub></p>
 
-点菜单栏图标，选一个邮箱查看缓存额度和更新时间。确认后点 **切换到此账号**。只想比较额度时，点面板外部即可关闭。**已打开的对话继续使用原账号。**
+Antigravity 账号助手是一款适用于 Apple 芯片 Mac 的 Google Antigravity CLI 多账号管理工具。工作和个人账号可以在同一项目中分别使用，各自保留独立的会话历史。通过助手启动的会话正常退出并返回会话 ID 后，助手会自动在本机备份对话。
+
+点菜单栏图标，选择邮箱即可查看缓存的剩余额度和更新时间。要切换账号，点 **切换到此账号**。只想比较额度时，点面板外部即可关闭。**切换只影响新会话，已打开的对话继续使用原账号。**
 
 <a id="ai-setup"></a>
 
@@ -73,7 +75,7 @@ agydesk() {
 
 <a id="guide"></a>
 
-## 查看额度与重置时间
+## Antigravity CLI 额度查询与重置时间
 
 选中邮箱，点 **刷新**。左列是五小时额度，右列是本周额度。每张卡片分别显示 Gemini 或第三方模型的剩余比例、重置倒计时和具体时间。若 CLI 没有返回数据，卡片会显示缺失提示，额度仍可能有剩余。
 
@@ -88,7 +90,7 @@ agydesk() {
 
 选择下方的操作查看步骤和动图。登录框、系统菜单、终端和访达画面为操作示意。
 
-### 账号与菜单栏
+### 多账号管理与菜单栏切换
 
 <details>
 <summary><strong>首次登录或重新授权</strong></summary>
@@ -146,7 +148,7 @@ agydesk() {
 
 </details>
 
-### 终端与会话备份
+### 终端会话隔离与自动备份
 
 <details>
 <summary><strong>用不同账号在同一项目中工作</strong></summary>

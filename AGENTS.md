@@ -5,3 +5,9 @@
 - Push to `main` and let `.github/workflows/release.yml` publish. Never push a tag separately, create a parallel Release or move a published tag. Each app version has exactly one tag and one published Release named `vX.Y`. Keep `CFBundleVersion` internal. Never create build, retry or prerelease tags. Documentation edits and repackaging alone do not change the version.
 - Run engine, language, version and publication tests. Verify the signed bundle and SHA-256. Only the public arm64 ZIP and checksum belong in Release assets. Keep local builds out of commits. Exclude credentials, private network settings, account data and conversations.
 - Wait for Actions to finish and verify the tag commit, Release title and both assets. Run `git fetch --tags` and repeat `--check-published`. If interrupted, rerun the original workflow on the same commit. Inspect conflicting drafts, tags or Releases before proceeding. Never advance the version just to retry.
+
+# Repository discovery
+
+- When a feature, supported platform or product name changes, review GitHub About, Topics and the opening sections of both READMEs together. Describe the same capabilities in natural Chinese and English. Match the app’s actual behavior, including cached quota previews and which sessions a switch affects.
+- Choose relevant lowercase, hyphenated Topics for the product, user tasks, supported platforms and implementation. Remove obsolete terms. Avoid unrelated brands, repeated keyword lists and claims of official affiliation or continuous live monitoring.
+- Verify the public description and Topics on GitHub after editing them. Check both READMEs for working navigation, badges and localized demos. Keep metadata and documentation changes independent of app versioning.
