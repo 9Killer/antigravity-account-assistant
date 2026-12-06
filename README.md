@@ -2,6 +2,14 @@
   <img src="docs/assets/banner-zh.png" width="100%" alt="Antigravity 账号助手">
 </p>
 
+<p align="center">
+  <a href="https://github.com/9Killer/antigravity-account-assistant/releases/latest" title="最新发布版本"><img src="https://img.shields.io/github/v/release/9Killer/antigravity-account-assistant?style=flat&amp;labelColor=334155&amp;label=%E7%89%88%E6%9C%AC&amp;color=3674D9&amp;logo=github&amp;logoColor=white" alt="最新发布版本"></a>
+  <a href="https://github.com/9Killer/antigravity-account-assistant/releases" title="所有 Release 附件的累计下载次数（含校验文件）"><img src="https://img.shields.io/github/downloads/9Killer/antigravity-account-assistant/total?style=flat&amp;labelColor=334155&amp;label=%E9%99%84%E4%BB%B6%E4%B8%8B%E8%BD%BD&amp;color=138769" alt="所有 Release 附件的累计下载次数（含校验文件）"></a>
+  <a href="#start" title="支持 macOS 13 及以上的 Apple Silicon Mac"><img src="https://img.shields.io/badge/%E5%B9%B3%E5%8F%B0-macOS%2013%2B%20%C2%B7%20Apple%20Silicon-8253CE?style=flat&amp;labelColor=334155&amp;logo=apple&amp;logoColor=white" alt="支持 macOS 13 及以上的 Apple Silicon Mac"></a>
+  <a href="LICENSE" title="MIT 开源协议"><img src="https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF-MIT-C24686?style=flat&amp;labelColor=334155" alt="MIT 开源协议"></a>
+  <a href="https://github.com/9Killer/antigravity-account-assistant/stargazers" title="GitHub Star 数量"><img src="https://img.shields.io/github/stars/9Killer/antigravity-account-assistant?style=flat&amp;labelColor=334155&amp;label=Stars&amp;color=BE650E&amp;logo=github&amp;logoColor=white" alt="GitHub Star 数量"></a>
+</p>
+
 <p align="center"><strong>在菜单栏比较 Antigravity CLI 账号的剩余额度，为下一次对话选择账号。</strong></p>
 
 <p align="center"><a href="https://github.com/9Killer/antigravity-account-assistant/releases/latest">下载与校验</a> &nbsp;·&nbsp; <a href="#start">快速开始</a> &nbsp;·&nbsp; <a href="#guide">操作演示</a> &nbsp;·&nbsp; <a href="docs/development.zh-CN.md">开发指南</a> &nbsp;·&nbsp; <a href="README.en.md">English</a></p>

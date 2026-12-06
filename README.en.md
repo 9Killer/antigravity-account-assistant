@@ -2,6 +2,14 @@
   <img src="docs/assets/banner-en.png" width="100%" alt="Antigravity Account Assistant">
 </p>
 
+<p align="center">
+  <a href="https://github.com/9Killer/antigravity-account-assistant/releases/latest" title="Latest release"><img src="https://img.shields.io/github/v/release/9Killer/antigravity-account-assistant?style=flat&amp;labelColor=334155&amp;label=Release&amp;color=3674D9&amp;logo=github&amp;logoColor=white" alt="Latest release"></a>
+  <a href="https://github.com/9Killer/antigravity-account-assistant/releases" title="Total release asset downloads including checksums"><img src="https://img.shields.io/github/downloads/9Killer/antigravity-account-assistant/total?style=flat&amp;labelColor=334155&amp;label=Asset%20downloads&amp;color=138769" alt="Total release asset downloads including checksums"></a>
+  <a href="#start" title="macOS 13 or later on Apple Silicon"><img src="https://img.shields.io/badge/Platform-macOS%2013%2B%20%C2%B7%20Apple%20Silicon-8253CE?style=flat&amp;labelColor=334155&amp;logo=apple&amp;logoColor=white" alt="macOS 13 or later on Apple Silicon"></a>
+  <a href="LICENSE" title="MIT License"><img src="https://img.shields.io/badge/License-MIT-C24686?style=flat&amp;labelColor=334155" alt="MIT License"></a>
+  <a href="https://github.com/9Killer/antigravity-account-assistant/stargazers" title="GitHub stars"><img src="https://img.shields.io/github/stars/9Killer/antigravity-account-assistant?style=flat&amp;labelColor=334155&amp;label=Stars&amp;color=BE650E&amp;logo=github&amp;logoColor=white" alt="GitHub stars"></a>
+</p>
+
 <p align="center"><strong>Compare Antigravity CLI quotas in the macOS menu bar and choose an account for your next chat.</strong></p>
 
 <p align="center"><a href="https://github.com/9Killer/antigravity-account-assistant/releases/latest">Download &amp; verify</a> &nbsp;·&nbsp; <a href="#start">Quick start</a> &nbsp;·&nbsp; <a href="#guide">Walkthroughs</a> &nbsp;·&nbsp; <a href="docs/development.en.md">Developer guide</a> &nbsp;·&nbsp; <a href="README.md">简体中文</a></p>
