@@ -42,3 +42,7 @@ Check how much quota each account has left from the Mac menu bar, then choose wh
 Account identifiers, cached quota data and conversation backups stay on your Mac. Isolated profiles can contain CLI login tokens, and backups can contain complete conversations. Keep `~/Library/Application Support/AgyDesk/`, CLI settings, keychain exports and account screenshots private. Sign-in and quota checks still require the CLI to contact its providers.
 
 This independent project is unaffiliated with Google. The source uses the [MIT License](LICENSE). The Antigravity CLI is distributed separately.
+
+## Contributors
+
+**ChatGPT (Codex)** helped write the developer documentation, build scripts, and release notes.

@@ -42,3 +42,7 @@
 账号标识、额度缓存和会话备份保存在本机。独立档案中可能包含 CLI 登录令牌，备份中可能包含完整对话。请勿分享 `~/Library/Application Support/AgyDesk/`、CLI 配置、钥匙串导出或带账号信息的截图。登录和刷新额度仍需要 CLI 连接提供商。
 
 这是独立开发的第三方工具，与 Google 无隶属关系。源码采用 [MIT 许可证](LICENSE)，发行包不包含 Antigravity CLI。
+
+## 贡献者
+
+**ChatGPT（Codex）** 协助编写了本项目的开发文档、构建脚本和版本说明。
