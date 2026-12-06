@@ -10,13 +10,13 @@ Requires macOS 13 or later, Antigravity CLI, and Xcode Command Line Tools. On fi
 
 ### Refresh quota in the main window
 
-<img src="docs/assets/agydesk-v1-refresh.gif" width="560" alt="Refreshing updates the five-hour Gemini quota from 78% to 72% and the last update from 10:20 to 10:25.">
+<img src="docs/assets/agydesk-v1-refresh-en.gif" width="560" alt="Refreshing updates the five-hour Gemini quota from 78% to 72% and the last update from 10:20 to 10:25.">
 
-*The accounts, email addresses and quotas are fictional. The demos use the Chinese interface and the icons included in v1.0 build 2.*
+*The accounts, email addresses and quotas are fictional. Both demos show the English interface in v1.0 build 2.*
 
 ### Switch accounts from the menu bar
 
-<img src="docs/assets/agydesk-v1-menu-switch.gif" width="440" alt="Previewing a demo account in the menu bar and confirming the switch.">
+<img src="docs/assets/agydesk-v1-menu-switch-en.gif" width="440" alt="Previewing a demo account in the menu bar and confirming the switch.">
 
 Select an account to preview its quota. Choose **Use account** (切换到此账号) to move the checkmark and use that account for new sessions. Open chats keep their original account. All email addresses and quotas in this demo are fictional.
 
