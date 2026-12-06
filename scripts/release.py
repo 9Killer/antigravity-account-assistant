@@ -2,6 +2,7 @@
 """Prepare the next numbered release. Reruns before tagging reuse that version."""
 from pathlib import Path
 import argparse
+import json
 import os
 import plistlib
 import re
@@ -20,8 +21,44 @@ def next_version(version):
     return f"{major + carry}.{digit}"
 
 
+def validate_tags(tags):
+    invalid = sorted(tag for tag in tags if not re.fullmatch(r"v(0|[1-9][0-9]*)\.[0-9]", tag))
+    if invalid:
+        raise ValueError("Only vX.Y tags are allowed. Review: " + ", ".join(invalid))
+
+
+def check_pairs(tags, releases, expected):
+    validate_tags(tags)
+    seen = set()
+    for release in releases:
+        if release["draft"]:
+            continue
+        tag = release["tag_name"]
+        if release["prerelease"] or release["name"] != tag or tag in seen:
+            raise ValueError(f"Expected one published Release titled {tag} for tag {tag}")
+        seen.add(tag)
+    if set(tags) != seen:
+        raise ValueError(f"Tags without Releases: {sorted(set(tags) - seen)}. "
+                         f"Releases without tags: {sorted(seen - set(tags))}")
+    if expected not in seen:
+        raise ValueError(f"Missing public tag and Release for {expected}")
+
+
+def public_releases():
+    url = "https://api.github.com/repos/9Killer/antigravity-account-assistant/releases"
+    page = 1
+    while True:
+        rows = json.loads(subprocess.check_output([
+            "curl", "-fsSL", "--max-time", "30", f"{url}?per_page=100&page={page}"]))
+        yield from rows
+        if len(rows) < 100:
+            break
+        page += 1
+
+
 def prepare(tags, info):
-    versions = [tag[1:] for tag in tags if re.fullmatch(r"v[0-9]+\.[0-9]", tag)]
+    validate_tags(tags)
+    versions = [tag[1:] for tag in tags]
     if not versions:
         raise ValueError("Fetch release tags with git fetch --tags first")
     latest = max(versions, key=lambda v: tuple(map(int, v.split("."))))
@@ -37,11 +74,21 @@ def prepare(tags, info):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--dry-run", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--dry-run", action="store_true")
+    mode.add_argument("--check-published", action="store_true",
+                      help="Read-only check of origin tags and public GitHub Releases")
     args = parser.parse_args()
     tags = subprocess.check_output(["git", "tag", "--list"], cwd=ROOT, text=True).splitlines()
     original = PLIST.read_bytes()
     info = plistlib.loads(original)
+    if args.check_published:
+        refs = subprocess.check_output(
+            ["git", "ls-remote", "--tags", "--refs", "origin"], cwd=ROOT, text=True)
+        remote = [line.split("refs/tags/", 1)[1] for line in refs.splitlines()]
+        check_pairs(remote, public_releases(), "v" + info["CFBundleShortVersionString"])
+        print(f"PASS: {len(remote)} public tags, each paired with one matching Release")
+        return
     result = prepare(tags, info)
     version = result["CFBundleShortVersionString"]
     print(f"v{version} (build {result['CFBundleVersion']})", flush=True)
@@ -66,4 +113,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except (ValueError, subprocess.CalledProcessError) as exc:
+        raise SystemExit(str(exc)) from exc

@@ -48,6 +48,12 @@ The last command starts the app under the current macOS user and can access that
 
 ## Package a release
 
+**Each public version has exactly one Git tag and one GitHub Release.** Use the same `vX.Y` value for the tag, the Release’s selected tag and its title, for example `v1.1`. Keep `CFBundleVersion` internal to the app. Never create build tags such as `v1.1-build.2`. Retries, prerelease builds, repackaging and documentation-only changes create no additional tags or Releases.
+
+1. Run `/usr/bin/python3 -B scripts/release.py --check-published` before preparing a version and again after publication. This compares remote tags with public Releases. Resolve any failure before advancing the version.
+2. Tag the verified release commit once. Select that tag in GitHub and use only the version as the title. If publication stops after tagging, verify the tagged commit and finish publishing with that same tag. Keep published tags on their original commits.
+3. After publication, confirm the new version passes the check and both the ZIP and checksum belong to that version.
+
 Run `git fetch --tags` and then `/usr/bin/python3 -B scripts/release.py` for each new release. It increments the version and build number, packages the application and checks the SHA-256 file. The minor digit rolls over from 9 to 0 and increments the major number. Use `--dry-run` to preview. Repeating the command before tagging reuses the pending version. Run `/usr/bin/python3 -B tests/release_version.py` to check rollover. Subsequent release notes should list only changes since the previous release in both languages.
 
 To rebuild the current version, run `./scripts/package.sh`. It rebuilds the bundle, checks the signature, and writes a ZIP containing only the app plus a separate SHA-256 file under `build/`. Extract it into a temporary directory and run `codesign --verify --deep --strict "Antigravity 账号助手.app"`. Inspect the archive listing. Expected contents are the executable, Info.plist, signature, icons, five Python modules, two localized app-name resources, license and artwork notices. Copy the verified ZIP and checksum into `downloads/`, attach both files to the GitHub Release for the matching tag. Both READMEs link to the latest release.

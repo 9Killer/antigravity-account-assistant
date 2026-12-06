@@ -2,16 +2,36 @@
 from pathlib import Path
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from release import next_version, prepare
+from release import check_pairs, next_version, prepare
 
 version = "1.0"
 for i in range(1, 101):
     version = next_version(version)
     assert version == f"{1 + i // 10}.{i % 10}"
-tags = ["v1.9", "v1.0-build.3", "v1.8", "v3.0-rc1"]
+tags = ["v1.9", "v1.8"]
 old = dict(CFBundleShortVersionString="1.9", CFBundleVersion="12")
 new = prepare(tags, old)
 assert new == dict(CFBundleShortVersionString="2.0", CFBundleVersion="13")
 assert prepare(tags, new) == new
 assert prepare(tags + ["v2.0"], new)["CFBundleShortVersionString"] == "2.1"
-print("PASS: 100 increments, tag filtering, build increment and repeat packaging")
+
+def reject(fn, *args):
+    try:
+        fn(*args)
+    except ValueError:
+        return
+    raise AssertionError("Invalid release state accepted")
+
+
+for tag in ("v1.0-build.3", "v3.0-rc1", "v01.0", "v1.10"):
+    reject(prepare, tags + [tag], old)
+
+release = dict(tag_name="v1.9", name="v1.9", draft=False, prerelease=False)
+check_pairs(["v1.9"], [release], "v1.9")
+reject(check_pairs, ["v1.9"], [], "v1.9")
+reject(check_pairs, [], [release], "v1.9")
+reject(check_pairs, ["v1.9"], [release, release], "v1.9")
+reject(check_pairs, ["v1.9"], [release], "v2.0")
+for changes in (dict(draft=True), dict(prerelease=True), dict(name="Build 12")):
+    reject(check_pairs, ["v1.9"], [dict(release, **changes)], "v1.9")
+print("PASS: version rollover, repeat packaging, tag policy and Release pairing")
