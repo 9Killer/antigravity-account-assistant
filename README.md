@@ -1,22 +1,42 @@
-![Antigravity 账号助手](docs/assets/banner-zh.png)
+<p align="center">
+  <img src="docs/assets/banner-zh.png" width="100%" alt="Antigravity 账号助手">
+</p>
 
-在 macOS 菜单栏管理多个 Antigravity CLI 账号。你可以先比较各个账号的额度，再决定下一段对话用哪个账号。已经打开的终端可以继续工作，每个账号的历史记录与备份独立保存。
+<p align="center"><strong>在菜单栏比较 Antigravity CLI 账号的剩余额度，为下一次对话选择账号。</strong></p>
 
-**[下载应用与校验文件](https://github.com/9Killer/antigravity-account-assistant/releases/latest)**　·　[开发指南](docs/development.zh-CN.md)　·　[English](README.en.md)
+<p align="center"><a href="https://github.com/9Killer/antigravity-account-assistant/releases/latest">下载与校验</a> &nbsp;·&nbsp; <a href="#start">快速开始</a> &nbsp;·&nbsp; <a href="#guide">操作演示</a> &nbsp;·&nbsp; <a href="docs/development.zh-CN.md">开发指南</a> &nbsp;·&nbsp; <a href="README.en.md">English</a></p>
 
-[安装](#install)　·　[账号与额度](#accounts)　·　[菜单栏](#panel)　·　[终端与备份](#terminal)　·　[语言](#language)
+<p align="center">
+  <img src="docs/assets/menu-switch-zh.gif" width="560" alt="从菜单栏预览第二个账号的额度，确认后绿色勾选移到这个账号">
+</p>
 
-<a id="install"></a>
+<p align="center"><sub>蓝框表示正在预览，绿色勾选表示新会话将使用的账号。所有演示均使用示例数据。</sub></p>
 
-## 安装与准备
+点菜单栏图标，选一个邮箱查看缓存额度和更新时间。确认后点 **切换到此账号**。只想比较额度时，点面板外部即可关闭。**已打开的对话继续使用原账号。**
 
-1. 在运行 macOS 13 或更新系统的 Apple Silicon Mac 上，安装 Xcode Command Line Tools 和 Antigravity CLI。助手依次查找 `/opt/homebrew/bin/agy` 和 `/usr/local/bin/agy`。
-2. 在[最新发布页](https://github.com/9Killer/antigravity-account-assistant/releases/latest)的 **Assets** 中下载应用 ZIP 和同名的 `.sha256` 文件。将它们放进同一个空目录，在该目录运行下面的命令。确认输出为 `OK` 后再解压，将应用移到「应用程序」。
-3. 双击助手即可管理账号。要让终端会话使用助手选中的账号，在当前 shell 中定义下方的 `agydesk` 函数。每次打开新 shell 都需要重新定义，也可以自行将函数保存到 shell 配置文件。直接运行 `agy` 仍使用 CLI 原有的启动方式。
+<a id="start"></a>
+
+## 快速开始
+
+下载包适用于 **Apple Silicon · macOS 13 及以上**。请先安装 Antigravity CLI 和 Xcode Command Line Tools。Intel Mac 尚未验证。
+
+**1. 校验并安装**
+
+在[最新发布页](https://github.com/9Killer/antigravity-account-assistant/releases/latest)的 **Assets** 下载应用 ZIP 和同名的 `.sha256` 文件。把两者放进同一个空目录，在该目录执行以下命令。
 
 ```sh
 shasum -a 256 -c AgyDesk-*-arm64.zip.sha256
 ```
+
+看到 `OK` 后解压，将 **Antigravity 账号助手** 移到「应用程序」。下载包采用临时签名，未经 Apple 公证。如遇系统拦截，可按[开发指南](docs/development.zh-CN.md)从源码构建。
+
+**2. 登录并选择账号**
+
+打开助手，点击 **Google 登录**。在浏览器中授权，把一次性授权码粘贴回助手，点击 **完成登录** → **刷新**。需要第二个账号时，点 **添加账号**。核对绿色勾选所在的邮箱。
+
+**3. 从终端启动对话**
+
+在终端中定义下面的函数，再进入项目目录执行 `agydesk`。函数只在当前 shell 中生效。要长期使用，可将它保存到 shell 配置文件。
 
 ```sh
 agydesk() {
@@ -24,92 +44,123 @@ agydesk() {
 }
 ```
 
-> 应用采用临时签名，未经 Apple 公证。如遇系统拦截，可按[开发指南](docs/development.zh-CN.md)从源码构建。Intel Mac 尚未验证。
+> [!IMPORTANT]
+> 通过 `agydesk` 启动的会话才会读取助手中的账号选择。直接运行 `agy` 会沿用 CLI 原有的启动方式。
 
-所有动图均使用虚构邮箱和模拟额度。登录框、系统菜单、终端与访达的操作以示意方式呈现，未使用真实授权码或对话。
+<a id="guide"></a>
 
-<a id="accounts"></a>
+## 查看额度与重置时间
 
-## 账号与额度
+选中邮箱，点 **刷新**。左列是五小时额度，右列是本周额度。每张卡片分别显示 Gemini 或第三方模型的剩余比例、重置倒计时和具体时间。若 CLI 没有返回数据，卡片会显示缺失提示，额度仍可能有剩余。
 
-### 登录第一个 Google 账号
+<p align="center">
+  <img src="docs/assets/refresh-zh.gif" width="560" alt="刷新后，Gemini 五小时剩余额度从 78% 变为 72%，更新时间从 10:20 变为 10:25">
+</p>
 
-打开助手，点击 **Google 登录**。在浏览器中确认账号并授权，将 Google 提供的一次性授权码粘贴回助手，点 **完成登录**。再点 **刷新**，核对邮箱和套餐。如果提示重新登录，请从新的授权页面获取新码。
+## 更多操作演示
 
-<img src="docs/assets/signin-zh.gif" width="560" alt="登录第一个 Google 账号">
+选择下方的操作查看步骤和动图。登录框、系统菜单、终端和访达画面为操作示意。
 
-### 添加其他账号
+### 账号与菜单栏
 
-点击 **添加账号**，助手会建立独立档案并自动打开登录窗口。在浏览器里选择另一个 Google 账号，完成授权后刷新。新标签显示该账号的用量，绿色勾选仍留在原账号上。
+<details>
+<summary><strong>首次登录或重新授权</strong></summary>
 
-<img src="docs/assets/add-zh.gif" width="560" alt="添加其他账号">
+点 **Google 登录**，确认浏览器中的 Google 账号，完成授权后将一次性授权码粘贴回助手。若看到 **重新登录**，请从新的授权页面取得新码。完成后刷新以核对邮箱和套餐。
 
-### 查看额度与重置时间
+<p align="center">
+  <img src="docs/assets/signin-zh.gif" width="560" alt="在登录窗口粘贴一次性授权码并刷新">
+</p>
 
-选中账号后点 **刷新**。左列显示五小时额度，右列显示本周额度。每列分别列出 Gemini 和第三方模型的剩余比例、重置倒计时和具体时间。示例中 Gemini 五小时额度从 78% 变为 72%，更新时间从 10:20 变为 10:25。若 CLI 没有返回某项数据，卡片会显示缺失提示，不能据此判断额度已用完。
+</details>
 
-<img src="docs/assets/refresh-zh.gif" width="560" alt="查看额度与重置时间">
+<details>
+<summary><strong>为另一个账号建立独立档案</strong></summary>
 
-### 在主窗口比较账号
+点 **添加账号**，助手会创建档案并打开登录窗口。在浏览器里选择另一个账号，完成授权后刷新。新标签会显示该账号的额度，原账号仍有绿色勾选。
 
-点击不同的邮箱标签，对照套餐与剩余额度。蓝色边框表示正在查看的账号，绿色勾选表示新会话将使用的账号。决定切换后，点 **切换到此账号**，确认绿色勾选移动。已打开的会话继续使用原账号。
+<p align="center">
+  <img src="docs/assets/add-zh.gif" width="560" alt="添加第二个账号并预览额度">
+</p>
 
-<img src="docs/assets/preview-zh.gif" width="560" alt="在主窗口比较账号">
+</details>
 
-<a id="panel"></a>
+<details>
+<summary><strong>在主窗口比较并切换账号</strong></summary>
 
-## 菜单栏
+依次点选邮箱标签，对照套餐与剩余额度。确认要使用的邮箱后，点 **切换到此账号**。绿色勾选移动后，再启动新对话。
 
-### 从菜单栏快速切换
+<p align="center">
+  <img src="docs/assets/preview-zh.gif" width="560" alt="在主窗口确认切换，已有会话不受影响">
+</p>
 
-点 macOS 菜单栏中的助手图标，选择要预览的邮箱。面板会显示缓存的额度和上次更新时间。点 **切换到此账号** 确认，或者直接点面板外部关闭。只查看面板不会改变当前选择。
+</details>
 
-<img src="docs/assets/menu-switch-zh.gif" width="560" alt="从菜单栏快速切换">
+<details>
+<summary><strong>从菜单栏查看完整重置时间</strong></summary>
 
-### 从面板打开用量详情
+在面板选中邮箱，点 **查看用量详情**，主窗口会显示这个账号的重置时间，也可以手动刷新。点 **打开助手** 则直接返回主窗口。
 
-在面板选中一个账号，点 **查看用量详情**，主窗口会定位到该账号，方便查看完整重置时间或手动刷新。点右上角 **打开助手** 则直接回到主窗口。
+<p align="center">
+  <img src="docs/assets/details-zh.gif" width="560" alt="从面板跳转到所选账号的额度卡片">
+</p>
 
-<img src="docs/assets/details-zh.gif" width="560" alt="从面板打开用量详情">
+</details>
 
-<a id="terminal"></a>
+### 终端与会话备份
 
-## 终端与备份
+<details>
+<summary><strong>用不同账号在同一项目中工作</strong></summary>
 
-### 在项目中开启独立会话
+在项目目录运行 `agydesk`。保留这个终端，在助手里切换账号，再打开一个已定义该函数的终端，在同一目录运行 `agydesk`。两个账号分别保存对话历史。
 
-先按上方说明定义终端快捷命令，再进入项目目录执行 `agydesk`。助手在启动时读取带绿色勾选的账号。即使两个账号使用同一个项目目录，它们的对话历史也分别保存。你可以让原来的终端继续运行，在新终端用另一个账号工作。
+<p align="center">
+  <img src="docs/assets/new-zh.gif" width="560" alt="核对当前账号后启动项目会话">
+</p>
 
-<img src="docs/assets/new-zh.gif" width="560" alt="在项目中开启独立会话">
+</details>
 
-### 继续上次的对话
+<details>
+<summary><strong>继续上次对话或指定会话</strong></summary>
 
-选回原账号，进入原项目目录，执行 `agydesk -c` 或 `agydesk --continue`。助手会查找该账号在此目录最近使用的会话。找不到有效记录时会启动新对话。已知会话 ID 时可执行 `agydesk -r <会话ID>`，助手会先检查该会话是否属于当前账号。
+选回原账号，进入原项目目录，运行 `agydesk -c` 或 `agydesk --continue`。找不到有效记录时会开启新对话。已知会话 ID 时，运行 `agydesk -r <会话ID>`，由助手核对会话归属。
 
-<img src="docs/assets/resume-zh.gif" width="560" alt="继续上次的对话">
+<p align="center">
+  <img src="docs/assets/resume-zh.gif" width="560" alt="在原项目目录执行 agydesk -c">
+</p>
 
-### 查找会话备份
+</details>
 
-用助手启动会话并正常退出后，点 **会话备份** 在访达中打开备份目录。按账号、项目、会话逐级查找。助手会校验 SQLite 快照，每组最多保留最近三份。首次使用时如果尚无备份，请确认会话已退出，且 CLI 已上报会话 ID。
+<details>
+<summary><strong>在访达中查找本地快照</strong></summary>
 
-<img src="docs/assets/backup-zh.gif" width="560" alt="查找会话备份">
+通过助手启动的会话正常退出后，点 **会话备份**，按账号、项目和会话逐级查找。每组最多保留三份经过校验的 SQLite 快照。若尚无备份，检查会话是否已退出、CLI 是否已上报会话 ID。
 
-<a id="language"></a>
+<p align="center">
+  <img src="docs/assets/backup-zh.gif" width="560" alt="打开备份目录，查看最近的快照">
+</p>
 
-## 界面语言
+</details>
 
-### 切换界面语言
+### 界面语言
 
-首次打开时，助手会读取 macOS 的首选语言。中文对应简体中文，其他语言对应英文。让助手成为前台应用，在屏幕顶部的 **语言** 菜单选择 **English** 或 **简体中文**，界面立即更新并记住选择。选 **跟随系统** 即可恢复自动识别。
+<details>
+<summary><strong>切换中英文或跟随系统</strong></summary>
 
-<img src="docs/assets/language-zh.gif" width="560" alt="切换界面语言">
+首次运行时，助手读取 macOS 的首选语言。中文使用简体中文，其他语言使用英文。让助手成为前台应用，在屏幕顶部的 **语言** 菜单选择 **简体中文** 或 **English**。选择立即生效并保存在本机。选 **跟随系统** 可恢复自动识别。
 
-## 隐私与许可
+<p align="center">
+  <img src="docs/assets/language-zh.gif" width="560" alt="在语言菜单中切换界面语言">
+</p>
 
-账号标识、额度缓存和会话备份保存在本机。独立档案中可能包含 CLI 登录令牌，备份中可能包含完整对话。请勿分享 `~/Library/Application Support/AgyDesk/`、CLI 配置、钥匙串导出或带账号信息的截图。登录和刷新额度仍需要 CLI 连接提供商。
+</details>
 
-这是独立开发的第三方工具，与 Google 无隶属关系。源码采用 [MIT 许可证](LICENSE)，发行包不包含 Antigravity CLI。
+## 隐私与项目说明
+
+账号标识、额度缓存和备份保存在本机。登录与刷新额度时，CLI 仍需连接服务提供商。账号档案可能包含令牌，备份可能包含完整对话。请勿分享 `~/Library/Application Support/AgyDesk/`、CLI 配置、钥匙串导出文件或带真实账号的截图。
+
+助手依次查找 `/opt/homebrew/bin/agy` 和 `/usr/local/bin/agy`。发行包不包含 Antigravity CLI。本项目独立开发，与 Google 无隶属关系，采用 [MIT 许可证](LICENSE)。
 
 ## 贡献者
 
-**ChatGPT（Codex）** 协助编写了本项目的开发文档、构建脚本和版本说明。
+**ChatGPT（Codex）** 协助编写开发文档、构建脚本和版本说明。
