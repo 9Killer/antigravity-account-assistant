@@ -10,6 +10,7 @@ Use a Mac with Xcode Command Line Tools, a Swift compiler and system Python 3.8 
 xcrun swiftc --version
 /usr/bin/python3 --version
 /usr/bin/python3 -B test_engine.py
+/usr/bin/python3 -B tests/language_smoke.py
 ./scripts/build.sh
 open "build/Antigravity 账号助手.app"
 ```
@@ -25,7 +26,7 @@ The last command starts the app under the current macOS user and can access that
 | `src/engine.py` | Resolves account UUIDs, prepares CLI environments, starts and resumes sessions, tracks workers with file locks and calls the SQLite backup API. |
 | `src/statusline.py` | Receives CLI status events, updates the email and quota caches, and records the conversation IDs observed by a terminal. |
 | `src/probe.py` | Waits for a CLI status update in a temporary pseudo-terminal without sending a model prompt. Exit code 20 signals that login is needed. |
-| `scripts/` | Draws the app icon, compiles for the host architecture, assembles and signs the bundle, and produces the ZIP and checksum. |
+| `scripts/` | Copies the bundled icons, compiles for the host architecture, assembles and signs the bundle, and produces the ZIP and checksum. |
 
 ## From login to backup
 
@@ -47,6 +48,6 @@ The last command starts the app under the current macOS user and can access that
 
 ## Package a release
 
-Run `./scripts/package.sh`. It rebuilds the bundle, checks the signature, and writes a ZIP containing only the app plus a separate SHA-256 file under `build/`. Extract it into a temporary directory and run `codesign --verify --deep --strict "Antigravity 账号助手.app"`. Inspect the archive listing. Expected contents are the executable, Info.plist, signature, icons, four Python modules and license. Copy the verified ZIP and checksum into `downloads/`, attach both files to the GitHub Release for the matching tag, and update the download links in both READMEs.
+Run `./scripts/package.sh`. It rebuilds the bundle, checks the signature, and writes a ZIP containing only the app plus a separate SHA-256 file under `build/`. Extract it into a temporary directory and run `codesign --verify --deep --strict "Antigravity 账号助手.app"`. Inspect the archive listing. Expected contents are the executable, Info.plist, signature, icons, five Python modules, two localized app-name resources, license and artwork notices. Copy the verified ZIP and checksum into `downloads/`, attach both files to the GitHub Release for the matching tag, and update the download links in both READMEs.
 
-Keep runtime data outside the release tree. In particular, exclude profile OAuth files, cached email addresses, conversation databases and backups, user preferences, shell configuration and logs. Bug reports should include the version, architecture, reproduction steps and a redacted error. The public build uses system graphics in place of third-party brand images and invokes its helpers directly without a developer-specific shell proxy function.
+Keep runtime data outside the release tree. In particular, exclude profile OAuth files, cached email addresses, conversation databases and backups, user preferences, shell configuration and logs. Bug reports should include the version, architecture, reproduction steps and a redacted error. The public build includes the brand icons shown in the demos and invokes its helpers directly without a developer-specific shell proxy function.

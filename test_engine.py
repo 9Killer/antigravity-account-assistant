@@ -12,6 +12,7 @@ import time
 import uuid
 
 source = Path(__file__).resolve().parent/'src/engine.py'
+sys.path.insert(0, str(source.parent))
 spec = importlib.util.spec_from_file_location('engine', source)
 engine = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(engine)

@@ -29,15 +29,16 @@ struct QuotaUpdateTime {
     }()
 
     static func label(for date:Date, now:Date = Date(), calendar:Calendar = .autoupdatingCurrent) -> String {
+        formatter.locale = Locale(identifier:L("zh_CN", "en_US_POSIX"))
         formatter.calendar = calendar
         formatter.timeZone = calendar.timeZone
         if calendar.isDate(date,inSameDayAs:now) {
-            formatter.dateFormat = "'今天' HH:mm"
+            formatter.dateFormat = L("'今天' HH:mm", "'Today' HH:mm")
         } else if let yesterday = calendar.date(byAdding:.day,value:-1,to:now),
                   calendar.isDate(date,inSameDayAs:yesterday) {
-            formatter.dateFormat = "'昨天' HH:mm"
+            formatter.dateFormat = L("'昨天' HH:mm", "'Yesterday' HH:mm")
         } else {
-            formatter.dateFormat = calendar.isDate(date,equalTo:now,toGranularity:.year) ? "M月d日 HH:mm" : "yyyy年M月d日 HH:mm"
+            formatter.dateFormat = calendar.isDate(date,equalTo:now,toGranularity:.year) ? L("M月d日 HH:mm", "MMM d HH:mm") : L("yyyy年M月d日 HH:mm", "MMM d yyyy HH:mm")
         }
         return formatter.string(from:date)
     }
@@ -83,10 +84,10 @@ final class RefreshHint: NSView {
         dash.wantsLayer = true
         track.addSubview(dash)
 
-        let label = CenteredTextCell(textCell:"正在刷新用量")
+        let label = CenteredTextCell(textCell:L("正在刷新用量", "Refreshing…"))
         label.font = .systemFont(ofSize:12,weight:.medium)
         label.textColor = muted
-        let title = NSTextField(labelWithString:"正在刷新用量")
+        let title = NSTextField(labelWithString:L("正在刷新用量", "Refreshing…"))
         title.cell = label
         title.frame = NSRect(x:30,y:0,width:86,height:19)
         addSubview(title)
@@ -219,6 +220,7 @@ final class DeskButton: HoverButton {
         }
         needsDisplay = true
     }
+    static let googleMark = Bundle.main.url(forResource:"google-g",withExtension:"png").flatMap(NSImage.init(contentsOf:))
     override func draw(_ dirtyRect: NSRect) {
         let box = bounds.insetBy(dx: 0.5, dy: 0.5)
         let path = NSBezierPath(roundedRect: box, xRadius: 10, yRadius: 10)
@@ -244,7 +246,7 @@ final class DeskButton: HoverButton {
         let iconWidth:CGFloat = symbol.isEmpty ? 0 : 17
         let gap:CGFloat = symbol.isEmpty ? 0 : 8
         let start = flat ? 12 : max(8, (box.width-titleSize.width-iconWidth-gap)/2)
-        let icon = NSImage(systemSymbolName:symbol,accessibilityDescription:nil)?.withSymbolConfiguration(.init(paletteColors:[isEnabled ? iconTint ?? color : color]))
+        let icon = symbol.hasPrefix("google-") ? Self.googleMark : NSImage(systemSymbolName:symbol,accessibilityDescription:nil)?.withSymbolConfiguration(.init(paletteColors:[isEnabled ? iconTint ?? color : color]))
         if let icon {
             let factor = min(iconWidth/icon.size.width,16/icon.size.height)
             let size = NSSize(width:icon.size.width*factor,height:icon.size.height*factor)
@@ -444,7 +446,7 @@ final class AccountChip: HoverButton {
         edge.setStroke()
         circle.lineWidth = 0.65
         circle.stroke()
-        if let mark = NSImage(systemSymbolName:"person.fill", accessibilityDescription:nil) {
+        if let mark = DeskButton.googleMark {
             mark.draw(in:badge.insetBy(dx:4.5,dy:4.5),from:.zero,operation:.sourceOver,
                       fraction:1,respectFlipped:true,hints:nil)
         }
@@ -496,16 +498,18 @@ struct QuotaReset {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier:"zh_CN")
         formatter.calendar = Calendar(identifier:.gregorian)
-        formatter.dateFormat = "M月d日 HH:mm"
+        formatter.dateFormat = L("M月d日 HH:mm", "MMM d HH:mm")
         return formatter
     }()
 
     func label(at now: Date, compact:Bool = false) -> String {
+        Self.clock.locale = Locale(identifier:L("zh_CN","en_US_POSIX"))
+        Self.clock.dateFormat = L("M月d日 HH:mm","MMM d HH:mm")
         Self.clock.timeZone = .autoupdatingCurrent
         let time = Self.clock.string(from:date)
         let seconds = date.timeIntervalSince(now)
-        guard seconds > 0 else { return compact ? "等待额度更新" : "\(time) 重置 · 等待额度更新" }
-        guard seconds >= 60 else { return compact ? "<1m 后重置" : "<1m 后重置 · \(time)" }
+        guard seconds > 0 else { return compact ? L("等待额度更新", "Awaiting update") : L("\(time) 重置 · 等待额度更新", "Reset at \(time) · Awaiting update") }
+        guard seconds >= 60 else { return compact ? L("<1m 后重置", "Resets in <1m") : L("<1m 后重置 · \(time)", "Resets in <1m · \(time)") }
         let minutes = Int(ceil(seconds / 60))
         let duration: String
         if minutes >= 1440 {
@@ -515,6 +519,6 @@ struct QuotaReset {
         } else {
             duration = "\(minutes)m"
         }
-        return compact ? "\(duration) 后重置" : "\(duration) 后重置 · \(time)"
+        return compact ? L("\(duration) 后重置", "Resets in \(duration)") : L("\(duration) 后重置 · \(time)", "Resets in \(duration) · \(time)")
     }
 }

@@ -10,6 +10,7 @@
 xcrun swiftc --version
 /usr/bin/python3 --version
 /usr/bin/python3 -B test_engine.py
+/usr/bin/python3 -B tests/language_smoke.py
 ./scripts/build.sh
 open "build/Antigravity 账号助手.app"
 ```
@@ -25,7 +26,7 @@ open "build/Antigravity 账号助手.app"
 | `src/engine.py` | 解析账号 UUID，设置 CLI 环境，启动或恢复会话，用文件锁区分活动会话，调用 SQLite 备份接口。 |
 | `src/statusline.py` | 接收 CLI 状态行事件，更新邮箱、套餐及额度缓存，并为当前终端记录需要备份的会话 ID。 |
 | `src/probe.py` | 用临时伪终端等待一次 CLI 状态更新，不发送模型提示词。需要重新授权时返回退出码 20。 |
-| `scripts/` | 绘制图标、编译当前架构、组装并签名应用，生成 ZIP 和 SHA-256。 |
+| `scripts/` | 复制图标、编译当前架构、组装并签名应用，生成 ZIP 和 SHA-256。 |
 
 ## 登录、切换和退出时发生什么
 
@@ -47,6 +48,6 @@ open "build/Antigravity 账号助手.app"
 
 ## 发布
 
-运行 `./scripts/package.sh`，它会从源码重新构建、校验签名、仅压缩应用目录，在 `build/` 生成 ZIP 和校验文件。在临时目录解压后，再用 `codesign --verify --deep --strict "Antigravity 账号助手.app"` 验证。对照清单检查 ZIP，仅应有可执行文件、Info.plist、签名、图标、四个 Python 模块和许可证。将验证过的 ZIP 和校验文件放入 `downloads/`，把两者附到对应标签的 GitHub Release，并同步更新两份 README 的下载链接。
+运行 `./scripts/package.sh`，它会从源码重新构建、校验签名、仅压缩应用目录，在 `build/` 生成 ZIP 和校验文件。在临时目录解压后，再用 `codesign --verify --deep --strict "Antigravity 账号助手.app"` 验证。对照清单检查 ZIP，仅应有可执行文件、Info.plist、签名、图标、五个 Python 模块、两份应用名称翻译、许可证和品牌标识说明。将验证过的 ZIP 和校验文件放入 `downloads/`，把两者附到对应标签的 GitHub Release，并同步更新两份 README 的下载链接。
 
-所有运行数据都应留在发布树之外。特别注意独立档案里的 OAuth 文件、包含邮箱的身份缓存、可能包含完整对话的数据库及备份、用户偏好、shell 配置和日志。报告问题时请提供版本、架构、操作步骤和脱敏错误信息。公开包使用系统图形替代第三方品牌位图，并直接调用 Python 和 CLI，不读取开发机私有的代理函数。
+所有运行数据都应留在发布树之外。特别注意独立档案里的 OAuth 文件、包含邮箱的身份缓存、可能包含完整对话的数据库及备份、用户偏好、shell 配置和日志。报告问题时请提供版本、架构、操作步骤和脱敏错误信息。公开包包含演示中的品牌图标，并直接调用 Python 和 CLI，不读取开发机私有的代理函数。

@@ -6,13 +6,13 @@
 
 **[下载 v1.0 · Apple Silicon](https://github.com/9Killer/antigravity-account-assistant/releases/download/v1.0/AgyDesk-1.0-arm64.zip)**　·　[版本说明](https://github.com/9Killer/antigravity-account-assistant/releases/tag/v1.0)　·　[从源码构建](docs/development.zh-CN.md)　·　[English](README.en.md)
 
-适用于 macOS 13 及以上版本。需要单独安装 Antigravity CLI 和 Xcode Command Line Tools。应用界面为简体中文。
+适用于 macOS 13 及以上版本。需要单独安装 Antigravity CLI 和 Xcode Command Line Tools。首次启动跟随系统的首选语言：中文使用简体中文，其他语言使用英文。助手成为前台应用后，可在屏幕顶部的 **语言 / Language** 菜单选择「跟随系统」「简体中文」或「English」。选择会立即生效并保存在本机。
 
 ### 在主窗口刷新额度
 
 <img src="docs/assets/agydesk-v1-refresh.gif" width="560" alt="点击刷新后，Gemini 五小时剩余额度从 78% 更新到 72%，上次更新时间从 10:20 变为 10:25。">
 
-*账号、邮箱和额度均为示例数据。两段演示使用本机版自带的图标；公开下载包的部分图标外观不同。*
+*账号、邮箱和额度均为示例数据。动图使用简体中文界面。v1.0 构建 2 已包含演示中的应用、账号及模型图标。*
 
 ### 从菜单栏切换账号
 
@@ -47,7 +47,7 @@
    agydesk
    ```
 
-> 下载包仅适用于 Apple Silicon，界面为简体中文。应用采用临时签名，未经 Apple 公证。若系统拦截，可按[开发指南](docs/development.zh-CN.md)从源码构建。Intel Mac 尚未验证。
+> 下载包仅适用于 Apple Silicon，支持简体中文和英语。应用采用临时签名，未经 Apple 公证。若系统拦截，可按[开发指南](docs/development.zh-CN.md)从源码构建。Intel Mac 尚未验证。
 
 ## 隐私与许可
 

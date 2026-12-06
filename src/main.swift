@@ -19,11 +19,11 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private let applyButton = DeskButton()
     private var identities: [String:String] = [:]
     private var probing = Set<String>()
-    private let quotaGroups = [(key:"gemini", title:"Gemini"), (key:"3p", title:"第三方模型")]
+    private var quotaGroups: [(key:String,title:String)] { [(key:"gemini", title:"Gemini"), (key:"3p", title:L("第三方模型", "Third-party models"))] }
 
     private func titleFor(_ account:Account) -> String {
         if let email = identities[account.id], !email.isEmpty { return email }
-        return "待识别的 Google 账号"
+        return L("待识别的 Google 账号", "Unidentified Google account")
     }
 
     private func rebuildPicker() {
@@ -37,7 +37,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             chip.viewed = position == index
             chip.applied = account.id == activeID
             chip.plan = chip.viewed ? viewedPlan : ""
-            chip.setAccessibilityLabel([chip.title, chip.plan, chip.viewed ? "正在查看" : "", chip.applied ? "已生效" : ""].filter { !$0.isEmpty }.joined(separator:"，"))
+            chip.setAccessibilityLabel([chip.title, chip.plan, chip.viewed ? L("正在查看", "Previewing") : "", chip.applied ? L("已生效", "Active") : ""].filter { !$0.isEmpty }.joined(separator:L("，", ", ")))
             chip.toolTip = chip.accessibilityLabel()
             let width = chip.preferredWidth
             put(chip,in:chipRow,x,0,width,36)
@@ -76,7 +76,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         if code == 20 { loginRequired.insert(id) }
         if code == 0 { loginRequired.remove(id) }
         if selected.id == id {
-            feedback.stringValue = code == 20 ? "此账号需要重新登录。请在浏览器授权后粘贴新的一次性授权码。" :
+            feedback.stringValue = code == 20 ? L("此账号需要重新登录。请在浏览器授权后粘贴新的一次性授权码。", "Sign in again in your browser, then paste the new one-time code.") :
                 code == 0 ? "" : message
         }
         updateActiveBadge()
@@ -88,7 +88,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private let status = FooterLabel(labelWithString:"")
     private var viewedPlan = ""
     private let accountStrip = NSScrollView()
-    private let refreshHint = RefreshHint()
+    private var refreshHint = RefreshHint()
     private let updatedAt = NSTextField(labelWithString:"")
     private let updateIcon = NSImageView()
     private let updatedAtRow = NSStackView()
@@ -114,28 +114,20 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
            let mark = NSImage(contentsOf:url) {
             mark.size = NSSize(width:18,height:18)
             mark.isTemplate = true
-            mark.accessibilityDescription = "Antigravity 账号助手"
+            mark.accessibilityDescription = L("Antigravity 账号助手", "Antigravity Account Assistant")
             item.button?.image = mark
         }
         if item.button?.image == nil { item.button?.title = "AG" }
-        item.button?.toolTip = "Antigravity 账号助手"
+        item.button?.toolTip = L("Antigravity 账号助手", "Antigravity Account Assistant")
         item.button?.target = self
         item.button?.action = #selector(toggleQuickPanel)
         quickPanel.behavior = .transient
         quickPanel.delegate = self
         quickPanel.animates = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         quickPanel.contentViewController = NSViewController()
-        let bar = NSMenu()
-        let appItem = NSMenuItem(); bar.addItem(appItem)
-        let appMenu = NSMenu(title:"Antigravity 账号助手"); appItem.submenu = appMenu
-        appMenu.addItem(withTitle:"打开账号助手",action:#selector(showWindow),keyEquivalent:"0").target = self
-        appMenu.addItem(withTitle:"退出 Antigravity 账号助手",action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q")
-        let edit = NSMenuItem(); bar.addItem(edit)
-        let edits = NSMenu(title:"编辑"); edit.submenu = edits
-        for (title,action,key) in [("剪切","cut:","x"),("拷贝","copy:","c"),("粘贴","paste:","v"),("全选","selectAll:","a")] {
-            edits.addItem(withTitle:title,action:NSSelectorFromString(action),keyEquivalent:key)
-        }
-        NSApp.mainMenu = bar
+        installMenus()
+        NotificationCenter.default.addObserver(self, selector:#selector(systemLanguageChanged),
+            name:NSLocale.currentLocaleDidChangeNotification, object:nil)
         makeWindow()
         showWindow()
         refresh()
@@ -143,6 +135,62 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         let resetTimer = Timer(timeInterval:10,repeats:true) { [weak self] _ in self?.updateResetLabels() }
         RunLoop.main.add(resetTimer,forMode:.common)
         RunLoop.main.add(resetTimer,forMode:.eventTracking)
+    }
+
+    private func installMenus() {
+        let bar = NSMenu()
+        let appItem = NSMenuItem(); bar.addItem(appItem)
+        let appMenu = NSMenu(title:L("Antigravity 账号助手", "Antigravity Account Assistant")); appItem.submenu = appMenu
+        appMenu.addItem(withTitle:L("打开账号助手", "Open Account Assistant"),action:#selector(showWindow),keyEquivalent:"0").target = self
+        appMenu.addItem(withTitle:L("退出 Antigravity 账号助手", "Quit Account Assistant"),action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q")
+        let edit = NSMenuItem(); bar.addItem(edit)
+        let edits = NSMenu(title:L("编辑", "Edit")); edit.submenu = edits
+        for (title,action,key) in [(L("剪切", "Cut"),"cut:","x"),(L("拷贝", "Copy"),"copy:","c"),(L("粘贴", "Paste"),"paste:","v"),(L("全选", "Select All"),"selectAll:","a")] {
+            edits.addItem(withTitle:title,action:NSSelectorFromString(action),keyEquivalent:key)
+        }
+        let langItem = NSMenuItem()
+        let languages = NSMenu(title:L("语言", "Language"))
+        langItem.title = languages.title
+        bar.addItem(langItem)
+        langItem.submenu = languages
+        let choice = defaults.string(forKey:UILanguage.key) ?? "system"
+        for (key, title) in [("system", L("跟随系统", "Follow System")), ("zh", "简体中文"), ("en", "English")] {
+            let item = languages.addItem(withTitle:title, action:#selector(selectLanguage(_:)), keyEquivalent:"")
+            item.target = self
+            item.representedObject = key
+            item.state = (key == choice) ? .on : .off
+        }
+        NSApp.mainMenu = bar
+    }
+
+    @objc private func selectLanguage(_ sender:NSMenuItem) {
+        guard let key = sender.representedObject as? String,
+              ["system","zh","en"].contains(key), window.attachedSheet == nil else { return }
+        defaults.set(key, forKey:UILanguage.key)
+        applyPreferredLanguage()
+    }
+
+    @objc private func systemLanguageChanged() {
+        DispatchQueue.main.async { [weak self] in self?.applyPreferredLanguage() }
+    }
+
+    private func applyPreferredLanguage() {
+        guard window.attachedSheet == nil else { return }
+        let next = UILanguage.resolve(defaults.string(forKey:UILanguage.key), preferred:Locale.preferredLanguages)
+        let changed = next != UILanguage.current
+        UILanguage.current = next
+        installMenus()
+        guard changed else { return }
+        item.button?.toolTip = L("Antigravity 账号助手","Antigravity Account Assistant")
+        item.button?.image?.accessibilityDescription = item.button?.toolTip
+        clearSwitchNotice()
+        feedback.stringValue = ""
+        status.stringValue = ""
+        usageKey = ""
+        refreshHint = RefreshHint()
+        makeWindow(rebuild:true)
+        if quickPanel.isShown { drawQuickPanel() }
+        refresh()
     }
 
     private func persist() {
@@ -168,44 +216,48 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         return b
     }
 
-    private func makeWindow() {
-        window = NSWindow(contentRect:NSRect(x:0,y:0,width:720,height:483),styleMask:[.titled,.closable,.miniaturizable,.fullSizeContentView],backing:.buffered,defer:false)
-        window.title = "Antigravity 账号助手"
+    private func makeWindow(rebuild:Bool = false) {
+        if !rebuild {
+            window = NSWindow(contentRect:NSRect(x:0,y:0,width:720,height:483),styleMask:[.titled,.closable,.miniaturizable,.fullSizeContentView],backing:.buffered,defer:false)
+        }
+        window.title = L("Antigravity 账号助手", "Antigravity Account Assistant")
         window.titlebarAppearsTransparent = true
         window.isMovableByWindowBackground = true
         window.isReleasedWhenClosed = false
-        window.center()
+        if !rebuild { window.center() }
         let page = Surface(); page.fill = canvas; window.contentView = page
         let logo = NSImageView(); logo.image = NSApp.applicationIconImage
         logo.imageScaling = .scaleProportionallyUpOrDown
         put(logo,in:page,27,43,52,52)
-        put(text("Google 账号",22,.semibold),in:page,92,42,149,31)
-        sync.style = .google; sync.isBordered = false; sync.title = "刷新"
+        put(text(L("Google 账号", "Accounts"),22,.semibold),in:page,92,42,149,31)
+        sync.style = .google; sync.isBordered = false; sync.title = L("刷新", "Refresh")
         sync.symbol = "arrow.triangle.2.circlepath"
         sync.iconTint = adaptive(0x2469D7,0x80B2FF)
         sync.target = self; sync.action = #selector(refreshUsage)
         put(sync,in:page,252,51,84,36)
-        let backup = button("会话备份","archivebox.fill",#selector(backups),.google)
+        let backup = button(L("会话备份", "Backups"),"archivebox.fill",#selector(backups),.google)
         backup.iconTint = adaptive(0x21804D,0x83D6A4)
         put(backup,in:page,344,51,100,36)
-        put(button("添加账号","person.badge.plus",#selector(addAccount),.google),in:page,452,51,108,36)
-        put(button("Google 登录","person.crop.circle",#selector(login),.google),in:page,568,51,120,36)
+        put(button(L("添加账号", "Add account"),"google-add",#selector(addAccount),.google),in:page,452,51,108,36)
+        put(button(L("Google 登录", "Sign in"),"google-g",#selector(login),.google),in:page,568,51,120,36)
         accountStrip.drawsBackground = false; accountStrip.hasHorizontalScroller = true
         accountStrip.scrollerStyle = .overlay; accountStrip.autohidesScrollers = true
         put(accountStrip,in:page,32,111,515,42); accountStrip.documentView = chipRow
         applyButton.style = .primary; applyButton.isBordered = false; applyButton.target = self
         applyButton.action = #selector(accountAction); put(applyButton,in:page,558,111,130,36)
-        let file = root.appendingPathComponent("selected.json")
-        activeID = (try? Data(contentsOf:file)).flatMap { try? JSONDecoder().decode(String.self,from:$0) } ?? defaults.string(forKey:"selected") ?? accounts[0].id
-        index = accounts.firstIndex(where:{$0.id == activeID}) ?? 0
-        if !FileManager.default.fileExists(atPath:file.path) { applyAccount() }
+        if !rebuild {
+            let file = root.appendingPathComponent("selected.json")
+            activeID = (try? Data(contentsOf:file)).flatMap { try? JSONDecoder().decode(String.self,from:$0) } ?? defaults.string(forKey:"selected") ?? accounts[0].id
+            index = accounts.firstIndex(where:{$0.id == activeID}) ?? 0
+            if !FileManager.default.fileExists(atPath:file.path) { applyAccount() }
+        }
         updateSelection()
         let rule = NSBox()
         rule.boxType = .separator
         put(rule,in:page,32,162,655,1)
         let periods = [
-            (title:"5 小时", symbol:"clock", fill:adaptive(0xE5F1FA,0x263B4D), tint:adaptive(0x296990,0xAAD8F5)),
-            (title:"本周", symbol:"calendar", fill:adaptive(0xECEAF9,0x35324E), tint:adaptive(0x524A8C,0xD1C9FA))
+            (title:L("5 小时", "5 hours"), symbol:"clock", fill:adaptive(0xE5F1FA,0x263B4D), tint:adaptive(0x296990,0xAAD8F5)),
+            (title:L("本周", "Weekly"), symbol:"calendar", fill:adaptive(0xECEAF9,0x35324E), tint:adaptive(0x524A8C,0xD1C9FA))
         ]
         for (column, period) in periods.enumerated() {
             let x = CGFloat(32 + column * 334)
@@ -224,7 +276,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             titleCell.font = .systemFont(ofSize:14,weight:.semibold)
             titleCell.textColor = ink
             title.cell = titleCell
-            title.setAccessibilityLabel(period.title + "剩余额度")
+            title.setAccessibilityLabel(period.title + L("剩余额度", " quota remaining"))
             put(title,in:page,x+34,centerY-13,62,26)
             let divider = NSBox()
             divider.boxType = .separator
@@ -237,8 +289,10 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         updatedAtRow.orientation = .horizontal
         updatedAtRow.alignment = .centerY
         updatedAtRow.spacing = 6
-        updatedAtRow.addArrangedSubview(updateIcon)
-        updatedAtRow.addArrangedSubview(updatedAt)
+        if updatedAtRow.arrangedSubviews.isEmpty {
+            updatedAtRow.addArrangedSubview(updateIcon)
+            updatedAtRow.addArrangedSubview(updatedAt)
+        }
         put(updatedAtRow,in:page,92,73,150,21)
         put(refreshHint,in:page,92,74,116,19)
         updateUsageHeader()
@@ -297,12 +351,12 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         }
         applyButton.symbol = needsLogin ? "arrow.clockwise" : known ? "arrow.right" : ""
         applyButton.isEnabled = loginAccount != id && (needsLogin || (!applied && known))
-        applyButton.title = needsLogin ? (known ? "重新登录" : "Google 登录") :
-            known ? "切换到此账号" : "等待 Google 登录"
+        applyButton.title = needsLogin ? (known ? L("重新登录", "Sign in again") : L("Google 登录", "Sign in")) :
+            known ? L("切换到此账号", "Use account") : L("等待 Google 登录", "Awaiting sign-in")
         applyButton.needsDisplay = true
         sync.isEnabled = !checking && loginAccount != id
         sync.setSpinning(checking)
-        sync.setAccessibilityValue(checking ? "读取中" : nil)
+        sync.setAccessibilityValue(checking ? L("读取中", "Loading") : nil)
         updateUsageHeader()
     }
 
@@ -321,7 +375,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             activeID = selected.id
             if switched {
                 clearSwitchNotice()
-                switchNotice = ("账号已切换","下次启动 Antigravity CLI 会使用所选账号。")
+                switchNotice = (L("账号已切换", "Account switched"),L("下次启动 Antigravity CLI 会使用所选账号。", "New CLI sessions will use this account."))
                 switchNoticeTimer = Timer.scheduledTimer(withTimeInterval:3,repeats:false) { [weak self] _ in
                     self?.clearSwitchNotice()
                     self?.updateUsageHeader()
@@ -332,7 +386,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             updateActiveBadge()
         } catch {
             clearSwitchNotice()
-            switchNotice = ("切换未完成",error.localizedDescription)
+            switchNotice = (L("切换未完成", "Switch failed"),error.localizedDescription)
             updateUsageHeader()
         }
     }
@@ -370,8 +424,12 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
     private func run(_ args:[String], done:@escaping (Int32,String)->Void) {
         let path = Bundle.main.url(forResource:"engine",withExtension:"py")!
+        let language = UILanguage.current
         DispatchQueue.global().async {
             let process = Process()
+            var env = ProcessInfo.processInfo.environment
+            env["AGYDESK_LANGUAGE"] = language
+            process.environment = env
             let pipe = Pipe()
             process.executableURL = URL(fileURLWithPath:"/usr/bin/python3")
             process.arguments = ["-B", path.path] + args
@@ -398,7 +456,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             self.refreshing = false
             guard code == 0, let obj = try? JSONSerialization.jsonObject(with: Data(text.utf8)),
                   let state = obj as? [String:Any] else {
-                self.status.stringValue = "无法读取运行状态：" + text
+                self.status.stringValue = L("无法读取运行状态：", "Cannot read session status: ") + text
                 return
             }
             if self.selected.id != requested { self.refresh(); return }
@@ -409,11 +467,11 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             }
             self.displayUsage(self.cachedUsage(for:requested))
             if let count = state["chatCount"] as? Int, count > 1 {
-                self.status.stringValue = "\(count) 个终端会话进行中"
+                self.status.stringValue = L("\(count) 个终端会话进行中", "\(count) terminal sessions running")
             } else if let id = state["account"] as? String {
                 let logging = state["action"] as? String == "login"
-                self.status.stringValue = logging ? "Google 登录进行中" :
-                    id == self.activeID ? "终端会话进行中" : "终端会话进行中 · 退出并重新启动后使用所选账号"
+                self.status.stringValue = logging ? L("Google 登录进行中", "Google sign-in in progress") :
+                    id == self.activeID ? L("终端会话进行中", "Terminal session running") : L("终端会话进行中 · 退出并重新启动后使用所选账号", "Terminal session running · Restart the session to use the selected account")
             } else {
                 self.status.stringValue = ""
             }
@@ -464,6 +522,14 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             let box = Surface(); box.fill = quotaCardFills[i%4]; box.radius = 13
             put(box,in:usageRows,CGFloat((i%2)*334),CGFloat((i/2)*134),322,127)
             addWater(to:box,row:row,index:i)
+            let brands = i < 2 ? ["gemini-color"] : i < 4 ? ["claude-color","openai"] : []
+            for (offset,brand) in brands.enumerated() {
+                let watermark = NSImageView()
+                watermark.image = Bundle.main.url(forResource:brand,withExtension:"png").flatMap(NSImage.init(contentsOf:))
+                watermark.imageScaling = .scaleProportionallyUpOrDown
+                watermark.alphaValue = 0.22
+                put(watermark,in:box,CGFloat(249 - (brands.count-1-offset)*52),27,50,50)
+            }
             put(text(card.1,16,.semibold),in:box,15,10,168,22)
             if i < 4 {
                 let period = text(i < 2 ? "Google" : "Claude / GPT",12,.medium,muted)
@@ -474,9 +540,9 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             amount.font = .monospacedDigitSystemFont(ofSize:31,weight:.semibold)
             put(amount,in:box,16,35,284,38)
             if row?["remaining"] == nil {
-                put(text(disabled ? "此账号不可用" : "未返回额度",11,.medium,muted),in:box,15,76,170,18)
+                put(text(disabled ? L("此账号不可用", "Unavailable for this account") : L("未返回额度", "No quota reported"),11,.medium,muted),in:box,15,76,170,18)
             }
-            let resetLabel = text(disabled ? "" : "暂无重置时间",12,.medium,muted)
+            let resetLabel = text(disabled ? "" : L("暂无重置时间", "No reset time"),12,.medium,muted)
             resetLabel.font = quotaTimeFont
             put(resetLabel,in:box,15,98,290,20)
             if let reset = QuotaReset(row?["reset"]) {
@@ -500,23 +566,23 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         var detail: String? = nil
         if let notice = switchNotice {
             title = notice.title
-            icon = notice.title == "账号已切换" ? "checkmark.circle" : "exclamationmark.circle"
+            icon = notice.title == L("账号已切换", "Account switched") ? "checkmark.circle" : "exclamationmark.circle"
             detail = notice.detail
         } else if loginRequired.contains(id) {
-            title = identities[id] == nil ? "请登录此账号" : "此账号需要重新登录"
+            title = identities[id] == nil ? L("请登录此账号", "Sign in to this account") : L("此账号需要重新登录", "Sign in again")
             icon = "person.crop.circle.badge.exclamationmark"
         } else if let date = viewedUsageDate {
-            title = "上次更新 " + QuotaUpdateTime.label(for:date)
+            title = L("上次更新 ", "Updated ") + QuotaUpdateTime.label(for:date)
             icon = "clock.arrow.circlepath"
         } else if let result = probeResults[id], result != 0 {
-            title = "刷新失败 · 可重试"
+            title = L("刷新失败 · 可重试", "Refresh failed · Try again")
             icon = "exclamationmark.circle"
         } else if probeResults[id] == 0 {
-            title = "已登录 · 未返回额度"
+            title = L("已登录 · 未返回额度", "Signed in · No quota reported")
             icon = "tray"
-            detail = "Antigravity CLI 未返回套餐名称和可用额度。"
+            detail = L("Antigravity CLI 未返回套餐名称和可用额度。", "Antigravity CLI did not report a plan or quota.")
         } else {
-            title = "暂无缓存用量 · 可刷新"
+            title = L("暂无缓存用量 · 可刷新", "Refresh to check usage")
             icon = "tray"
         }
         if updatedAt.stringValue != title {
@@ -552,18 +618,18 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         let writer = input.fileHandleForWriting
         _ = fcntl(writer.fileDescriptor, F_SETNOSIGPIPE, 1)
         let alert = NSAlert()
-        alert.messageText = "使用 Google 登录"
+        alert.messageText = L("使用 Google 登录", "Sign in with Google")
         if let email = identities[id] {
-            alert.informativeText = "请在浏览器选择 " + email + "，再把新的一次性授权码粘贴到这里。"
+            alert.informativeText = L("请在浏览器选择 ", "In your browser, choose ") + email + L("，再把新的一次性授权码粘贴到这里。", " and paste the new one-time code here.")
         } else {
-            alert.informativeText = "在浏览器完成授权，再将 Google 提供的一次性授权码粘贴到这里。"
+            alert.informativeText = L("在浏览器完成授权，再将 Google 提供的一次性授权码粘贴到这里。", "Authorize in your browser, then paste the one-time code from Google here.")
         }
         let field = NSSecureTextField(frame:NSRect(x:0,y:0,width:340,height:26))
-        field.placeholderString = "一次性授权码"
-        field.setAccessibilityLabel("Google 一次性授权码")
+        field.placeholderString = L("一次性授权码", "One-time code")
+        field.setAccessibilityLabel(L("Google 一次性授权码", "Google one-time code"))
         alert.accessoryView = field
-        alert.addButton(withTitle:"完成登录")
-        alert.addButton(withTitle:"取消")
+        alert.addButton(withTitle:L("完成登录", "Finish sign-in"))
+        alert.addButton(withTitle:L("取消", "Cancel"))
         alert.window.initialFirstResponder = field
         task.executableURL = URL(fileURLWithPath:"/usr/bin/python3")
         task.arguments = ["-B", helper.path, id]
@@ -581,7 +647,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
                 self.updateActiveBadge()
                 guard !cancelled else { return }
                 if process.terminationStatus == 0 {
-                    self.feedback.stringValue = "授权成功。请点击「刷新」读取 Google 邮箱和额度。"
+                    self.feedback.stringValue = L("授权成功。请点击「刷新」读取 Google 邮箱和额度。", "Signed in. Choose Refresh to load your Google email and quota.")
                     self.loginRequired.remove(id)
                     self.probeResults.removeValue(forKey:id)
                     self.identities.removeValue(forKey:id)
@@ -589,12 +655,12 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
                     self.updateActiveBadge()
                     self.refresh()
                 } else {
-                    self.feedback.stringValue = "未完成登录。请重新点 Google 登录，使用新页面提供的授权码。"
+                    self.feedback.stringValue = L("未完成登录。请重新点 Google 登录，使用新页面提供的授权码。", "Sign-in did not finish. Sign in again and use the code from the new page.")
                 }
             }
         }
         do { try task.run() }
-        catch { feedback.stringValue = "无法启动登录进程：" + error.localizedDescription; return }
+        catch { feedback.stringValue = L("无法启动登录进程：", "Cannot start sign-in: ") + error.localizedDescription; return }
         loginAccount = id
         updateActiveBadge()
         func showSheet() {
@@ -603,19 +669,19 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
                     let code = field.stringValue.trimmingCharacters(in:.whitespacesAndNewlines)
                     field.stringValue = ""
                     guard code.range(of:"^[A-Za-z0-9/_.~-]{8,2048}$",options:.regularExpression) != nil else {
-                        alert.informativeText = "请粘贴 Google 页面显示的完整授权码。"
+                        alert.informativeText = L("请粘贴 Google 页面显示的完整授权码。", "Paste the full code shown on the Google page.")
                         if task.isRunning { showSheet() }
                         return
                     }
                     do {
                         try writer.write(contentsOf:Data((code + "\n").utf8))
-                        self.feedback.stringValue = "正在验证授权码…"
-                    } catch { self.feedback.stringValue = "登录窗口已结束，请重新登录。" }
+                        self.feedback.stringValue = L("正在验证授权码…", "Verifying the code…")
+                    } catch { self.feedback.stringValue = L("登录窗口已结束，请重新登录。", "The sign-in window closed. Please sign in again.") }
                 } else if result != .abort {
                     cancelled = true
                     field.stringValue = ""
                     try? writer.close()
-                    self.feedback.stringValue = "已取消登录。"
+                    self.feedback.stringValue = L("已取消登录。", "Sign-in cancelled.")
                 }
             }
         }
@@ -626,7 +692,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         if FileManager.default.fileExists(atPath:dir.path) { NSWorkspace.shared.open(dir) }
         else {
             showWindow()
-            feedback.stringValue = "首次正常结束会话后，这里会出现经过校验的本地备份。"
+            feedback.stringValue = L("首次正常结束会话后，这里会出现经过校验的本地备份。", "Verified backups will appear here after your first managed chat exits normally.")
         }
     }
     @objc private func toggleQuickPanel() {
@@ -704,8 +770,8 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         let page = Surface(frame:NSRect(x:0,y:0,width:488,height:330))
         page.fill = canvas
         panelQuotaResets.removeAll()
-        put(text("Google 账号",18,.semibold),in:page,20,20,240,25)
-        put(button("打开助手","arrow.up.right",#selector(openFromQuickPanel)),in:page,360,16,108,32)
+        put(text(L("Google 账号", "Accounts"),18,.semibold),in:page,20,20,240,25)
+        put(button(L("打开助手", "Open app"),"arrow.up.right",#selector(openFromQuickPanel)),in:page,360,16,108,32)
 
         let strip = NSScrollView()
         strip.drawsBackground = false
@@ -720,8 +786,8 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             chip.tag = position
             chip.viewed = position == quickIndex
             chip.applied = profile.id == activeID
-            let statuses = [chip.title,chip.viewed ? "正在查看" : "",chip.applied ? "已生效" : ""]
-            chip.setAccessibilityLabel(statuses.filter { !$0.isEmpty }.joined(separator:"，"))
+            let statuses = [chip.title,chip.viewed ? L("正在查看", "Previewing") : "",chip.applied ? L("已生效", "Active") : ""]
+            chip.setAccessibilityLabel(statuses.filter { !$0.isEmpty }.joined(separator:L("，", ", ")))
             chip.toolTip = chip.accessibilityLabel()
             put(chip,in:chips,chipX,0,chip.preferredWidth,36)
             if chip.viewed { viewedFrame = chip.frame }
@@ -732,10 +798,10 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         put(strip,in:page,17,57,454,42)
         chips.scrollToVisible(viewedFrame)
 
-        let heading = tier.isEmpty ? "额度" : tier
+        let heading = tier.isEmpty ? L("额度", "Quota") : tier
         put(text(heading,14,.semibold),in:page,20,111,222,22)
         if let updated = data["updated"] as? Double, updated > 0 {
-            let label = text("上次更新 " + QuotaUpdateTime.label(for:Date(timeIntervalSince1970:updated)),11,.medium,muted)
+            let label = text(L("上次更新 ", "Updated ") + QuotaUpdateTime.label(for:Date(timeIntervalSince1970:updated)),11,.medium,muted)
             label.alignment = .right
             put(label,in:page,249,112,219,19)
         }
@@ -744,22 +810,22 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             empty.fill = sidebarFill
             empty.radius = 13
             put(empty,in:page,20,143,448,128)
-            let message = text("暂无缓存用量",13,.medium,muted)
+            let message = text(L("暂无缓存用量", "No cached usage yet"),13,.medium,muted)
             message.alignment = .center
             put(message,in:empty,0,54,448,20)
         } else {
             put(usageCards(rows),in:page,20,141,448,136)
         }
 
-        let quit = button("退出助手","power",#selector(NSApplication.terminate(_:)),.destructive)
+        let quit = button(L("退出助手", "Quit"),"power",#selector(NSApplication.terminate(_:)),.destructive)
         quit.target = NSApp
         put(quit,in:page,20,283,102,34)
-        let details = button("查看用量详情","chart.bar",#selector(quickDetails))
+        let details = button(L("查看用量详情", "Usage details"),"chart.bar",#selector(quickDetails))
         let canSwitch = identities[account.id] != nil && loginAccount != account.id && !loginRequired.contains(account.id)
         let viewingOther = account.id != activeID
         put(details,in:page,viewingOther ? 188 : 340,283,128,34)
         if viewingOther {
-            let use = button("切换到此账号","arrow.right",#selector(quickSwitch),.primary)
+            let use = button(L("切换到此账号", "Use account"),"arrow.right",#selector(quickSwitch),.primary)
             use.isEnabled = canSwitch
             put(use,in:page,328,283,140,34)
         }
@@ -767,7 +833,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     }
 
     private func usageCards(_ rows:[[String:String]]) -> Surface {
-        let periods = [(suffix:"-5h", title:"5 小时"), (suffix:"-weekly", title:"本周")]
+        let periods = [(suffix:"-5h", title:L("5 小时", "5 hours")), (suffix:"-weekly", title:L("本周", "Weekly"))]
         let grid = Surface(frame:NSRect(x:0,y:0,width:448,height:136))
         let now = Date()
         for (groupIndex, group) in quotaGroups.enumerated() {
@@ -788,7 +854,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
                 amount.alignment = .right
                 put(amount,in:card,157,6,52,18)
                 let reset = QuotaReset(row?["reset"])
-                let message = disabled ? "此账号不可用" : row == nil ? "未返回额度" : "暂无重置时间"
+                let message = disabled ? L("此账号不可用", "Unavailable for this account") : row == nil ? L("未返回额度", "No quota reported") : L("暂无重置时间", "No reset time")
                 let deadline = text(reset?.label(at:now,compact:true) ?? message,11,.medium,muted)
                 deadline.font = .monospacedDigitSystemFont(ofSize:11,weight:.medium)
                 put(deadline,in:card,11,39,197,16)

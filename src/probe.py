@@ -4,12 +4,14 @@ import fcntl
 import json
 import os
 from pathlib import Path
+import sys
+sys.dont_write_bytecode = True
+from ui_language import localized
 import pty
 import re
 import select
 import signal
 import struct
-import sys
 import termios
 import time
 
@@ -75,7 +77,7 @@ def probe(account):
                 exited=True
                 break
         if read(ROOT/'identities'/(account+'.json'), {}).get('checked',0) >= start: return
-        raise ValueError('尚未取得最新套餐数据。可在所选账号的 agy 中输入 /usage 后查看。')
+        raise ValueError(localized('尚未取得最新套餐数据。可在所选账号的 agy 中输入 /usage 后查看。', "New plan data is unavailable. Check /usage in the selected account's CLI."))
     finally:
         try:
             if not exited:
@@ -99,11 +101,11 @@ def probe(account):
                                 if error.errno != errno.EIO: raise
                             time.sleep(.01)
                     if exited: break
-                if not exited: raise RuntimeError('临时用量查询未能退出，请稍后重试。')
+                if not exited: raise RuntimeError(localized('临时用量查询未能退出，请稍后重试。', 'The temporary usage check did not exit. Try again later.'))
         finally:
             os.close(fd)
 
 if __name__=='__main__':
-    try: probe(sys.argv[1]); print('已检查登录状态。')
+    try: probe(sys.argv[1]); print(localized('已检查登录状态。', 'Sign-in status checked.'))
     except LoginRequired: sys.exit(20)
     except Exception as exc: print(str(exc)); sys.exit(1)

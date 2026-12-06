@@ -5,10 +5,12 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import sys
+sys.dont_write_bytecode = True
+from ui_language import localized
 import shlex
 import sqlite3
 import subprocess
-import sys
 import tempfile
 import time
 import uuid
@@ -116,7 +118,7 @@ def conversation_folder(home):
     with lock('conversation-layout.lock'):
         if folder.is_symlink():
             if folder.resolve() != legacy:
-                raise ValueError('会话目录指向了其他位置。')
+                raise ValueError(localized('会话目录指向了其他位置。', 'The conversation folder points to another location.'))
             # Detach the old shared folder without touching any of its files.
             folder.unlink()
         folder.mkdir(parents=True, exist_ok=True)
@@ -148,7 +150,7 @@ def snapshot(account, project, cid, source):
             with contextlib.closing(sqlite3.connect(stage)) as dst:
                 src.backup(dst)
                 if dst.execute('PRAGMA quick_check').fetchone() != ('ok',):
-                    raise ValueError('会话备份完整性校验失败。')
+                    raise ValueError(localized('会话备份完整性校验失败。', 'The conversation backup failed its integrity check.'))
         with lock('backup-retention.lock'):
             stage.rename(folder / (str(time.time_ns())+'.db'))
             for old in sorted(folder.glob('*.db'))[:-3]:
@@ -178,7 +180,7 @@ def worker(action, account, project, explicit=None, resume_latest=False):
             if result == 0:
                 (ROOT/'identities'/(account+'.json')).unlink(missing_ok=True)
                 (ROOT/'usage'/(account+'.json')).unlink(missing_ok=True)
-                print('授权成功。请在助手中点击「刷新」读取 Google 邮箱和额度。', flush=True)
+                print(localized('授权成功。请在助手中点击「刷新」读取 Google 邮箱和额度。', 'Signed in. Choose Refresh in the assistant to load your email and quota.'), flush=True)
             return result
 
     # Native agy records the last conversation per directory. Only consult that
@@ -188,7 +190,7 @@ def worker(action, account, project, explicit=None, resume_latest=False):
     if cid:
         cid = str(uuid.UUID(cid))
         if not owned_database(home,cid):
-            raise ValueError('当前账号的会话目录中找不到此会话。')
+            raise ValueError(localized('当前账号的会话目录中找不到此会话。', 'This conversation was not found in the current account.'))
         args.extend(['--conversation',cid])
 
     with tempfile.TemporaryDirectory(prefix='chat-', dir=ROOT) as temp:
@@ -209,10 +211,10 @@ def worker(action, account, project, explicit=None, resume_latest=False):
 def open_login(account):
     account = str(uuid.UUID(account))
     if running('login-'+account+'.session.lock'):
-        raise ValueError('此账号已有登录窗口。')
+        raise ValueError(localized('此账号已有登录窗口。', 'A sign-in window is already open for this account.'))
     subprocess.run(['/usr/bin/open','-na',str(GHOSTTY),'--args',
                     '-e','/usr/bin/python3','-B',str(Path(__file__).resolve()),'worker','login',account,str(ROOT)],check=True)
-    return '请在 Google 官方页面完成授权。'
+    return localized('请在 Google 官方页面完成授权。', "Complete sign-in on Google's official page.")
 
 
 def terminal(args):
@@ -248,7 +250,7 @@ def main(args):
     elif args[0] == 'probe':
         return subprocess.call(['/usr/bin/python3','-B',str(Path(__file__).with_name('probe.py')),str(uuid.UUID(args[1]))])
     elif args[0] == 'open':
-        if args[1] != 'login': raise ValueError('请在终端启动 agy。')
+        if args[1] != 'login': raise ValueError(localized('请在终端启动 agy。', 'Start agy in a terminal.'))
         print(open_login(args[2]))
     elif args[0] == 'worker':
         return worker(*args[1:])
@@ -259,11 +261,11 @@ if __name__ == '__main__':
     try:
         result = main(sys.argv[1:])
         if result and sys.argv[1]=='worker' and sys.stdin.isatty():
-            input('agy 已退出。按回车关闭窗口。')
+            input(localized('agy 已退出。按回车关闭窗口。', 'agy exited. Press Return to close.'))
         sys.exit(result)
     except Exception as error:
         message = str(error) or type(error).__name__
-        print('Agy 账号助手：'+message, file=sys.stderr, flush=True)
+        print(localized('Agy 账号助手：', 'AgyDesk: ')+message, file=sys.stderr, flush=True)
         if len(sys.argv)>1 and sys.argv[1]=='worker' and sys.stdin.isatty():
-            input('按回车关闭窗口。')
+            input(localized('按回车关闭窗口。', 'Press Return to close.'))
         sys.exit(1)
