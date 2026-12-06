@@ -2,13 +2,13 @@
 
 # Antigravity 账号助手
 
-在 Mac 菜单栏看清每个账号还剩多少额度，选好账号，再回终端继续工作。切换只对新启动的会话生效，已经打开的对话可以接着用。
+如果你用多个账号运行 Antigravity CLI，AgyDesk 可以在 macOS 菜单栏显示每个账号的剩余额度，并为下一次终端会话选择账号。切换后，已打开的对话继续使用原账号。
 
-**[下载 macOS 应用 ↓](https://github.com/9Killer/antigravity-account-assistant/releases/download/v1.0/AgyDesk-1.0-arm64.zip)**　·　[版本说明](https://github.com/9Killer/antigravity-account-assistant/releases/tag/v1.0)　·　[中文开发指南](docs/development.zh-CN.md)　·　[English](README.en.md)
+**[下载 v1.0 · Apple Silicon](https://github.com/9Killer/antigravity-account-assistant/releases/download/v1.0/AgyDesk-1.0-arm64.zip)**　·　[版本说明](https://github.com/9Killer/antigravity-account-assistant/releases/tag/v1.0)　·　[从源码构建](docs/development.zh-CN.md)　·　[English](README.en.md)
 
-`v1.0`　`Apple Silicon`　`macOS 13+`　`MIT`
+适用于 macOS 13 及以上版本。需要单独安装 Antigravity CLI 和 Xcode Command Line Tools。应用界面为简体中文。
 
-## 从菜单栏到终端
+## 主要功能
 
 | 想做什么 | 怎么操作 |
 | --- | --- |
@@ -17,7 +17,7 @@
 | 接着上次聊 | 用 `agydesk -c` 继续当前目录下该账号的上次会话。 |
 | 找回会话快照 | 通过助手启动的会话正常结束后，点「会话备份」在 Finder 查看。每个账号、项目、会话组合最多保留三份。 |
 
-## 首次使用
+## 安装与首次运行
 
 1. **准备环境。** 安装提供 `/usr/bin/python3` 的 Xcode Command Line Tools，并单独安装 Antigravity CLI。助手依次查找 `/opt/homebrew/bin/agy` 和 `/usr/local/bin/agy`。
 2. **下载并校验。** 从上方下载应用，再将 [SHA-256 文件](https://github.com/9Killer/antigravity-account-assistant/releases/download/v1.0/AgyDesk-1.0-arm64.zip.sha256) 存到同一目录，运行以下命令。看到 `OK` 后，解压并将应用移到「应用程序」。

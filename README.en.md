@@ -2,13 +2,13 @@
 
 # Antigravity Account Assistant
 
-Check how much quota each account has left from the Mac menu bar, then choose which account to use for your next terminal session. Chats already open keep running under their original account.
+AgyDesk is a macOS menu bar app for people who use multiple Antigravity CLI accounts. Check each account’s remaining quota and choose one for your next terminal session. Open conversations keep using their original account.
 
-**[Download for macOS ↓](https://github.com/9Killer/antigravity-account-assistant/releases/download/v1.0/AgyDesk-1.0-arm64.zip)** · [Release notes](https://github.com/9Killer/antigravity-account-assistant/releases/tag/v1.0) · [Developer guide](docs/development.en.md) · [简体中文](README.md)
+**[Download v1.0 for Apple Silicon](https://github.com/9Killer/antigravity-account-assistant/releases/download/v1.0/AgyDesk-1.0-arm64.zip)** · [Release notes](https://github.com/9Killer/antigravity-account-assistant/releases/tag/v1.0) · [Build from source](docs/development.en.md) · [简体中文](README.md)
 
-`v1.0`　`Apple Silicon`　`macOS 13+`　`MIT`
+Requires macOS 13 or later, Antigravity CLI, and Xcode Command Line Tools. The interface is in Simplified Chinese.
 
-## From the menu bar to the terminal
+## Features
 
 | To do this | Use this workflow |
 | --- | --- |
@@ -17,7 +17,7 @@ Check how much quota each account has left from the Mac menu bar, then choose wh
 | Resume work | Run `agydesk -c` to reopen that account’s last conversation in the current directory. |
 | Find a snapshot | After a managed chat exits normally, choose 会话备份 (Chat backups) to open Finder. The assistant keeps up to three snapshots per account, project and conversation. |
 
-## First run
+## Install and run
 
 1. **Prepare your Mac.** Install Xcode Command Line Tools for `/usr/bin/python3`, and install the Antigravity CLI separately. The assistant looks for `/opt/homebrew/bin/agy`, then `/usr/local/bin/agy`.
 2. **Download and verify.** Save the application ZIP and its [SHA-256 file](https://github.com/9Killer/antigravity-account-assistant/releases/download/v1.0/AgyDesk-1.0-arm64.zip.sha256) in the same directory. Run the command below. After it prints `OK`, unzip the application and move it to Applications.
