@@ -27,60 +27,15 @@
 
 <a id="ai-setup"></a>
 
-## 让 AI 帮你安装与配置
+## 一句话让 AI 安装
 
-展开后，点击代码块右上角的复制按钮，把整段提示词交给能操作你 Mac 的 AI 助手。它会先检查环境，再安装、自签、配置终端并验证。**密码和 Google 授权码只在本机对应窗口输入。**
-
-下载包已有临时签名。这个提示词会另外配置专用的本机自签证书，适合希望后续更新沿用同一签名身份的用户。普通安装可直接看[快速开始](#start)。
-
-<details>
-<summary><strong>复制中文提示词 · 安装、证书自签、配置和验收</strong></summary>
+把下面这句话复制给能访问网页并操作你 Mac 的 AI 助手。
 
 ```text
-请在我的 Mac 上实际安装并配置 Antigravity 账号助手，完成本机证书自签和验收。
-项目 https://github.com/9Killer/antigravity-account-assistant
-先阅读项目 README 和开发指南。没有本机操作权限时，改为逐步指导我，不要声称已安装。
-
-1. 检查 macOS 13+、Apple Silicon、Xcode Command Line Tools 和 /usr/bin/python3。
-检查 /opt/homebrew/bin/agy 或 /usr/local/bin/agy 是否为可执行的官方 Antigravity CLI。
-缺依赖时用官方安装方式。若 agy 只在其他位置，先核实来源，征得同意再创建无冲突的链接。
-不要覆盖原有 agy、修改代理或输出密钥。平台不匹配时停止并说明原因。
-
-2. 从该仓库最新正式 Release 下载匹配的 arm64 ZIP 和 .zip.sha256 到同一空目录。
-确认校验文件只指向该 ZIP，执行 shasum -a 256 -c AgyDesk-*-arm64.zip.sha256。
-只有通过才解压到临时目录。核对应用标识 local.agydesk.launcher，并执行
-codesign --verify --deep --strict --verbose=2 "$APP"
-其中 APP 是临时目录内 Antigravity 账号助手.app 的绝对路径。任何校验失败都停止。
-如已有安装，先确认退出并备份应用和要修改的 shell 配置，保留账号、历史和现有偏好。
-
-3. 先用 security find-identity -v -p codesigning 检查专用于此助手的本机自签身份。
-没有时，指导我在“钥匙串访问 → 证书助理 → 创建证书”中创建专用的自签名根证书，
-证书类型选“代码签名”，保存在登录钥匙串。如需信任，只由我确认该证书的代码签名用途。
-不要全局设为始终信任，不要导出私钥或使用其他项目的证书。由我处理密码和系统弹窗。
-确认身份有效后，将其 SHA-1 指纹赋给 IDENTITY，仅对临时副本执行
-codesign --force --sign "$IDENTITY" --timestamp=none "$APP"
-然后复验签名，核对签名者。不要用 --sign - 代替证书自签。无法完成时说明缺什么。
-不要关闭 Gatekeeper、移除隔离属性或绕过安全警告。自签不等于 Apple 公证。
-
-4. 验证成功后安装到 /Applications/Antigravity 账号助手.app，再次验签。
-识别实际使用的 shell，备份其启动文件。对 zsh 或 bash 仅添加一次以下函数：
-agydesk() {
-  /usr/bin/python3 -B "/Applications/Antigravity 账号助手.app/Contents/Resources/engine.py" terminal "$@"
-}
-其他 shell 用等效语法。遇到同名命令先问我。在新终端检查 agydesk 和原 agy 均可解析。
-
-5. 启动助手。新安装默认跟随系统语言，升级保留原选择。指导我在浏览器完成 Google 授权，
-由我直接把一次性授权码填入助手，绝不发到聊天。刷新并确认套餐、额度和重置时间。
-如需多账号，带我添加第二个账号、预览并确认切换。让助手自动维护独立档案和备份，
-不要手写账号映射、复制令牌、读取对话或更改 CLI 权限。未经同意不要发送模型请求。
-
-6. 经我同意，在测试目录用 agydesk 启动会话，正常退出后用 agydesk -c 验证续聊，
-在“会话备份”里确认快照。若 CLI 未上报会话 ID 或我尚未登录，列为待验证。
-最后报告安装路径、版本、校验、自签、终端入口和各项测试结果，给出回滚步骤。
-只列脱敏结果，不展示邮箱、令牌、密码或对话内容。
+请按 https://raw.githubusercontent.com/9Killer/antigravity-account-assistant/main/docs/install.zh.md 在我的 Mac 上安装、自签并配置 Antigravity 账号助手，完成后逐项验证。
 ```
 
-</details>
+[查看完整指南](docs/install.zh.md) · 密码、钥匙串确认和 Google 授权由你在本机完成。
 
 <a id="start"></a>
 

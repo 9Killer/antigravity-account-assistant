@@ -27,75 +27,15 @@ Click the menu bar icon and select an email to see cached quota and the last upd
 
 <a id="ai-setup"></a>
 
-## Install with an AI assistant
+## Install with one AI prompt
 
-Expand the prompt and use the copy button in the code block. Paste it into an AI assistant that can operate your Mac. It will check prerequisites, install and sign the app, configure your shell and verify the setup. **Enter passwords and Google codes only in their local prompts.**
-
-The ZIP already has an ad-hoc signature. This prompt sets up a dedicated local certificate that you can reuse for updates. For a standard installation, go to [Quick start](#start).
-
-<details>
-<summary><strong>Copy the English prompt · Install, sign, configure and verify</strong></summary>
+Copy this sentence into an AI assistant that can read web pages and operate your Mac.
 
 ```text
-Install and configure Antigravity Account Assistant on my Mac. Use a dedicated
-local self-signed code signing certificate and verify the result.
-Project https://github.com/9Killer/antigravity-account-assistant
-Read the README and developer guide first. If you cannot operate this Mac,
-guide me step by step and do not claim that installation is complete.
-
-1. Check for macOS 13+, Apple Silicon, Xcode Command Line Tools and /usr/bin/python3.
-Check for the official executable at /opt/homebrew/bin/agy or /usr/local/bin/agy.
-Use official installers for missing dependencies. If agy is elsewhere, verify its
-origin and ask before adding a non-conflicting symlink. Preserve agy and network
-settings. Never print secrets. Stop and explain any platform mismatch.
-
-2. Download the arm64 ZIP and matching .zip.sha256 from the latest stable GitHub
-Release into an empty folder. Check that the checksum references only this ZIP.
-Run shasum -a 256 -c AgyDesk-*-arm64.zip.sha256 before extracting to a staging folder.
-Set APP to the absolute path of the staged Antigravity 账号助手.app.
-Confirm the bundle ID is local.agydesk.launcher and run
-codesign --verify --deep --strict --verbose=2 "$APP"
-Stop on any failed check. Before replacing an existing app, confirm it has quit,
-back it up and preserve all accounts, history and preferences.
-
-3. Run security find-identity -v -p codesigning locally to look for a valid
-self-signed identity dedicated to this app. If none exists, guide me through
-Keychain Access → Certificate Assistant → Create a Certificate. Choose Self Signed
-Root and Code Signing, and use the login keychain. If trust is needed, let me
-approve only code signing for that certificate. Never grant blanket trust,
-export a private key or borrow an unrelated identity. Let me handle system
-prompts and passwords. Set IDENTITY to the confirmed identity’s SHA-1 fingerprint.
-Sign only the staged copy with
-codesign --force --sign "$IDENTITY" --timestamp=none "$APP"
-Repeat verification and check the signer. Do not substitute --sign - for
-certificate signing. Report any blocker. Keep Gatekeeper and quarantine intact.
-Respect macOS warnings. Local self-signing does not provide Apple notarization.
-
-4. Install the verified app at /Applications/Antigravity 账号助手.app and verify again.
-Identify my interactive shell and back up its startup file. For zsh or bash,
-add this function once, using equivalent syntax for other shells:
-agydesk() {
-  /usr/bin/python3 -B "/Applications/Antigravity 账号助手.app/Contents/Resources/engine.py" terminal "$@"
-}
-Ask before replacing a conflicting command. Verify that a new shell resolves
-both agydesk and the original agy.
-
-5. Open the app. Follow the system language on first install and keep existing
-preferences on upgrade. Guide me through Google authorization in my browser.
-I will paste the one-time code directly into the app, never into chat.
-Refresh and confirm plan, quota and reset times. If needed, guide me through
-adding a second account, previewing it and confirming the switch. Let the app
-manage isolated profiles and backups. Do not edit account mappings, copy tokens,
-read chats, change CLI permissions or send model requests without consent.
-
-6. With my permission, start agydesk in a test directory, exit normally, check
-resume with agydesk -c and confirm a snapshot in Backups. Mark checks as pending
-if I am signed out or the CLI did not report a conversation ID. Report the install
-path, version, checksum, signer status, shell setup, test results and rollback
-steps. Redact email addresses, credentials and conversations.
+Follow https://raw.githubusercontent.com/9Killer/antigravity-account-assistant/main/docs/install.en.md to install, self-sign, configure and verify Antigravity Account Assistant on my Mac.
 ```
 
-</details>
+[Full setup guide](docs/install.en.md) · Handle passwords, keychain prompts and Google sign-in on your Mac.
 
 <a id="start"></a>
 
