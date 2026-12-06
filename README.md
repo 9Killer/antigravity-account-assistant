@@ -1,8 +1,6 @@
-![AgyDesk · Antigravity CLI 账号助手](docs/assets/banner.png)
+![Antigravity 账号助手](docs/assets/banner-zh.png)
 
-# Antigravity 账号助手
-
-AgyDesk 是一款常驻 macOS 菜单栏的 Antigravity CLI 账号助手。你可以先比较各个账号的额度，再决定下一段对话用哪个账号。已经打开的终端可以继续工作，每个账号的历史记录与备份独立保存。
+在 macOS 菜单栏管理多个 Antigravity CLI 账号。你可以先比较各个账号的额度，再决定下一段对话用哪个账号。已经打开的终端可以继续工作，每个账号的历史记录与备份独立保存。
 
 **[下载应用与校验文件](https://github.com/9Killer/antigravity-account-assistant/releases/latest)**　·　[开发指南](docs/development.zh-CN.md)　·　[English](README.en.md)
 
@@ -66,7 +64,7 @@ agydesk() {
 
 点 macOS 菜单栏中的助手图标，选择要预览的邮箱。面板会显示缓存的额度和上次更新时间。点 **切换到此账号** 确认，或者直接点面板外部关闭。只查看面板不会改变当前选择。
 
-<img src="docs/assets/menu-switch-zh.gif" width="440" alt="从菜单栏快速切换">
+<img src="docs/assets/menu-switch-zh.gif" width="560" alt="从菜单栏快速切换">
 
 ### 从面板打开用量详情
 

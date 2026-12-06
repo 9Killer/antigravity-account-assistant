@@ -1,8 +1,6 @@
-![AgyDesk · Antigravity CLI Account Assistant](docs/assets/banner.png)
+![Antigravity Account Assistant](docs/assets/banner-en.png)
 
-# Antigravity Account Assistant
-
-AgyDesk is a macOS menu bar app for people who use multiple Antigravity CLI accounts. Compare remaining quota before choosing an account for your next chat. Open terminals keep running, and each account has its own conversation history and local backups.
+Antigravity Account Assistant is a macOS menu bar app for people who use multiple Antigravity CLI accounts. Compare remaining quota before choosing an account for your next chat. Open terminals keep running, and each account has its own conversation history and local backups.
 
 **[Download the app and checksum](https://github.com/9Killer/antigravity-account-assistant/releases/latest)** · [Developer guide](docs/development.en.md) · [简体中文](README.md)
 
@@ -66,7 +64,7 @@ Click an email to preview its plan and quota. A blue outline marks the preview. 
 
 Click the assistant icon in the macOS menu bar. Pick an email to preview cached allowances and the last update time. Choose **Use account** to confirm, or click outside the panel to dismiss it and keep the active account.
 
-<img src="docs/assets/menu-switch-en.gif" width="440" alt="Switch from the menu bar">
+<img src="docs/assets/menu-switch-en.gif" width="560" alt="Switch from the menu bar">
 
 ### Open usage details
 
