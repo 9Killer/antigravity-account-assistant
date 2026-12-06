@@ -1,0 +1,52 @@
+name: Publish macOS release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - src/Info.plist
+      - .github/workflows/release.yml
+      - scripts/publish.py
+      - scripts/package.sh
+      - scripts/build.sh
+      - scripts/release.py
+      - tests/publish.py
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main' && github.repository == '9Killer/antigravity-account-assistant'
+    runs-on: macos-15
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Test release rules, engine and bilingual UI
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          /usr/bin/python3 -B tests/release_version.py
+          /usr/bin/python3 -B tests/publish.py
+          /usr/bin/python3 -B test_engine.py
+          /usr/bin/python3 -B tests/language_smoke.py
+      - name: Build, sign and verify the public ZIP
+        run: |
+          set -euo pipefail
+          ./scripts/package.sh
+          /usr/bin/python3 -B scripts/publish.py --verify-only
+      - name: Check existing releases and publish only a new version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE_SHA: ${{ github.event.before }}
+        run: /usr/bin/python3 -B scripts/publish.py

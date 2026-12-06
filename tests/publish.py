@@ -1,0 +1,109 @@
+"""Exercise release creation and recovery without contacting GitHub."""
+import hashlib
+import os
+from pathlib import Path
+import plistlib
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import publish as ci
+
+
+class Publication(unittest.TestCase):
+    def setUp(self):
+        self.tags = {"v1.0": "old"}
+        self.releases = [dict(name="v1.0", tag_name="v1.0", draft=False, prerelease=False)]
+        self.info = dict(CFBundleShortVersionString="1.1", CFBundleVersion="4")
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.files = [Path(tmp.name) / name for name in ("test.zip", "test.zip.sha256")]
+        for f in self.files:
+            f.write_bytes(f.name.encode())
+        self.interrupt = False
+        self.corrupt = False
+        self.created = 0
+        self.uploads = 0
+        mocks = [patch.dict(os.environ, GITHUB_REF="refs/heads/main", GITHUB_SHA="new",
+                            GITHUB_REPOSITORY=ci.REPO, BEFORE_SHA="old"),
+                 patch.object(ci, "pages", self.pages), patch.object(ci, "command", self.command),
+                 patch.object(ci, "api", self.api)]
+        for mock in mocks:
+            mock.start()
+            self.addCleanup(mock.stop)
+
+    def pages(self, name):
+        if name == "tags":
+            return [dict(name=k, commit=dict(sha=v)) for k, v in self.tags.items()]
+        self.assertEqual(name, "releases")
+        return self.releases
+
+    def command(self, *args):
+        if args == ("git", "rev-parse", "HEAD"):
+            return "new"
+        if args == ("git", "show", "old:src/Info.plist"):
+            return plistlib.dumps(dict(CFBundleShortVersionString="1.0", CFBundleVersion="3")).decode()
+        self.assertEqual(args[:4], ("gh", "release", "upload", "v1.1"))
+        self.assertTrue(self.releases[-1]["draft"])
+        self.uploads += 1
+        if self.interrupt:
+            raise RuntimeError("interrupted")
+        self.releases[-1]["assets"] = [
+            dict(name=f.name, state="uploaded", digest="sha256:" + hashlib.sha256(f.read_bytes()).hexdigest())
+            for f in self.files]
+        if self.corrupt:
+            self.releases[-1]["assets"][0]["digest"] = "bad"
+
+    def api(self, path, **data):
+        if path == "releases":
+            self.assertTrue(data["draft"])
+            self.assertEqual(data["target_commitish"], "new")
+            self.created += 1
+            self.releases.append(dict(data, id=42, assets=[], html_url="mock release"))
+        else:
+            self.assertEqual(path, "releases/42")
+            if data:
+                self.assertEqual(data, dict(method="PATCH", draft=False))
+                self.tags["v1.1"] = "new"
+                self.releases[-1]["draft"] = False
+        return self.releases[-1]
+
+    def test_publish_once(self):
+        ci.publish(self.info, self.files)
+        ci.publish(self.info, self.files)
+        self.assertEqual(self.tags, {"v1.0": "old", "v1.1": "new"})
+        self.assertEqual((self.created, self.uploads), (1, 1))
+
+    def test_retry(self):
+        self.interrupt = True
+        with self.assertRaises(RuntimeError):
+            ci.publish(self.info, self.files)
+        self.assertNotIn("v1.1", self.tags)
+        self.interrupt = False
+        ci.publish(self.info, self.files)
+        self.assertEqual(self.created, 1)
+
+    def test_bad_digest_and_conflict(self):
+        self.corrupt = True
+        with self.assertRaises(ValueError):
+            ci.publish(self.info, self.files)
+        self.assertNotIn("v1.1", self.tags)
+        self.releases[-1]["target_commitish"] = "other"
+        with self.assertRaises(ValueError):
+            ci.publish(self.info, self.files)
+        self.assertEqual(self.uploads, 1)
+
+    def test_reject_skips_and_unpaired_tags(self):
+        for tag in ("v1.2", "v1.1-build.1"):
+            with self.assertRaises(ValueError):
+                ci.plan(self.tags, self.releases, tag, "new")
+        self.tags["v1.1"] = "other"
+        with self.assertRaises(ValueError):
+            ci.publish(self.info, self.files)
+        self.assertEqual(self.created, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
