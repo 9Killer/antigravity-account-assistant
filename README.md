@@ -4,6 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/9Killer/antigravity-account-assistant/releases/latest" title="最新发布版本"><img src="https://img.shields.io/github/v/release/9Killer/antigravity-account-assistant?style=flat&amp;labelColor=334155&amp;label=%E7%89%88%E6%9C%AC&amp;color=3674D9&amp;logo=github&amp;logoColor=white" alt="最新发布版本"></a>
+  <a href="https://github.com/9Killer/antigravity-account-assistant/actions/workflows/release.yml" title="查看 main 分支的 macOS 自动构建与发布状态"><img src="https://img.shields.io/github/actions/workflow/status/9Killer/antigravity-account-assistant/release.yml?branch=main&amp;style=flat&amp;labelColor=334155&amp;label=%E8%87%AA%E5%8A%A8%E6%9E%84%E5%BB%BA&amp;logo=githubactions&amp;logoColor=white" alt="查看 main 分支的 macOS 自动构建与发布状态"></a>
   <a href="https://github.com/9Killer/antigravity-account-assistant/releases" title="所有 Release 附件的累计下载次数（含校验文件）"><img src="https://img.shields.io/github/downloads/9Killer/antigravity-account-assistant/total?style=flat&amp;labelColor=334155&amp;label=%E9%99%84%E4%BB%B6%E4%B8%8B%E8%BD%BD&amp;color=138769" alt="所有 Release 附件的累计下载次数（含校验文件）"></a>
   <a href="#start" title="支持 macOS 13 及以上的 Apple Silicon Mac"><img src="https://img.shields.io/badge/%E5%B9%B3%E5%8F%B0-macOS%2013%2B%20%C2%B7%20Apple%20Silicon-8253CE?style=flat&amp;labelColor=334155&amp;logo=apple&amp;logoColor=white" alt="支持 macOS 13 及以上的 Apple Silicon Mac"></a>
   <a href="LICENSE" title="MIT 开源协议"><img src="https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF-MIT-C24686?style=flat&amp;labelColor=334155" alt="MIT 开源协议"></a>
