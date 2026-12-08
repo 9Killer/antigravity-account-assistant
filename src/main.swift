@@ -351,12 +351,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         let rule = NSBox()
         rule.boxType = .separator
         put(rule,in:page,32,162,655,1)
-        let icon = NSImageView()
-        icon.image = NSImage(systemSymbolName:"chart.bar.fill",accessibilityDescription:nil)
-        icon.contentTintColor = accentInk
-        put(icon,in:page,32,178,20,20)
-        put(text(L("剩余额度","Remaining quota"),14,.semibold),in:page,60,176,162,24)
-        put(usageRows,in:page,32,209,656,262)
+        put(usageRows,in:page,32,177,656,usageRows.frame.height)
         updatedAt.font = quotaTimeFont
         updatedAt.textColor = muted
         updateIcon.contentTintColor = muted
@@ -543,15 +538,8 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
                 self.updateActiveBadge()
             }
             self.displayUsage(self.cachedUsage(for:requested))
-            if let count = state["chatCount"] as? Int, count > 1 {
-                self.status.stringValue = L("\(count) 个终端会话进行中", "\(count) terminal sessions running")
-            } else if let id = state["account"] as? String {
-                let logging = state["action"] as? String == "login"
-                self.status.stringValue = logging ? L("Google 登录进行中", "Google sign-in in progress") :
-                    id == self.activeID ? L("终端会话进行中", "Terminal session running") : L("终端会话进行中 · 退出并重新启动后使用所选账号", "Terminal session running · Restart the session to use the selected account")
-            } else {
-                self.status.stringValue = ""
-            }
+            self.status.stringValue = state["action"] as? String == "login"
+                ? L("Google 登录进行中", "Google sign-in in progress") : ""
         }
     }
 
@@ -793,7 +781,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         guard let anchor = item.button else { return }
         quickIndex = accounts.firstIndex { $0.id == activeID } ?? index
         drawQuickPanel()
-        quickPanel.contentSize = NSSize(width:488,height:330)
+        quickPanel.contentSize = NSSize(width:488,height:296)
         quickPanel.show(relativeTo:anchor.bounds,of:anchor,preferredEdge:.minY)
     }
 
@@ -857,7 +845,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         let data = cachedUsage(for:account.id)
         let tier = data["plan"] as? String ?? ""
         let rows = data["rows"] as? [[String:String]] ?? []
-        let page = Surface(frame:NSRect(x:0,y:0,width:488,height:330))
+        let page = Surface(frame:NSRect(x:0,y:0,width:488,height:296))
         page.fill = canvas
         panelQuotaResets.removeAll()
         put(text(L("Google 账号", "Accounts"),18,.semibold),in:page,20,20,240,25)
@@ -889,38 +877,34 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         put(strip,in:page,17,57,454,42)
         chips.scrollToVisible(viewedFrame)
 
-        let heading = L("剩余额度", "Remaining quota")
-        let plan = text(heading,14,.semibold)
-        plan.toolTip = tier.isEmpty ? heading : tier
-        put(plan,in:page,20,111,247,22)
         if let updated = data["updated"] as? Double, updated > 0 {
             let label = text(L("上次更新 ", "Updated ") + QuotaUpdateTime.label(for:Date(timeIntervalSince1970:updated)),11,.medium,muted)
             label.alignment = .right
-            put(label,in:page,269,112,199,19)
+            put(label,in:page,145,22,204,19)
         }
         if rows.isEmpty {
             let empty = Surface()
             empty.fill = sidebarFill
             empty.radius = 13
-            put(empty,in:page,20,143,448,128)
+            put(empty,in:page,20,109,448,128)
             let message = text(L("暂无缓存用量", "No cached usage yet"),13,.medium,muted)
             message.alignment = .center
             put(message,in:empty,0,54,448,20)
         } else {
-            put(usageCards(rows),in:page,20,141,448,136)
+            put(usageCards(rows),in:page,20,107,448,136)
         }
 
         let quit = button(L("退出助手", "Quit"),"power",#selector(NSApplication.terminate(_:)),.destructive)
         quit.target = NSApp
-        put(quit,in:page,20,283,102,34)
+        put(quit,in:page,20,249,102,34)
         let details = button(L("查看用量详情", "Usage details"),"chart.bar",#selector(quickDetails))
         let canSwitch = identities[account.id] != nil && loginAccount != account.id && !loginRequired.contains(account.id)
         let viewingOther = account.id != activeID
-        put(details,in:page,viewingOther ? 188 : 340,283,128,34)
+        put(details,in:page,viewingOther ? 188 : 340,249,128,34)
         if viewingOther {
             let use = button(L("切换到此账号", "Use account"),"arrow.right",#selector(quickSwitch),.primary)
             use.isEnabled = canSwitch
-            put(use,in:page,328,283,140,34)
+            put(use,in:page,328,249,140,34)
         }
         quickPanel.contentViewController?.view = page
     }

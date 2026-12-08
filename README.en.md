@@ -26,7 +26,7 @@
 
 Antigravity Account Assistant is an account switcher and quota monitor for Google Antigravity CLI on Apple silicon Macs. Use work and personal accounts in the same project with separate chat histories. The app automatically backs up each chat locally when a session started through the assistant exits normally and reports its session ID.
 
-Click the menu bar icon and select an email to see the cached quota and when it was last updated. Choose **Use account** to switch, or click outside the panel to dismiss the preview. **Only new sessions use the selected account. Open chats keep their original account.**
+Click the menu bar icon and select an email to preview cached quotas. The panel shows the last update time at the top and the model and period on each card. Choose **Use account** to switch, or click outside the panel to dismiss the preview. **Only new sessions use the selected account. Open chats keep their original account.**
 
 <a id="ai-setup"></a>
 
