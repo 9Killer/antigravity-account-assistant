@@ -30,23 +30,32 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         return "subscription." + digest.map { String(format:"%02x",$0) }.joined()
     }
 
+    private func shortPlan(_ name:String) -> String {
+        let words = name.lowercased().split { !$0.isLetter && !$0.isNumber }
+        for label in ["Ultra", "Pro", "Plus", "Starter", "Free"] where words.contains(Substring(label.lowercased())) {
+            return label
+        }
+        return name
+    }
+
     private func configurePlan(_ chip:AccountChip, id:String, tier:String) {
         let key = noteKey(id)
         let note = key.flatMap { defaults.string(forKey:$0) }
-        chip.plan = chip.viewed ? (note ?? tier) : ""
+        chip.plan = chip.viewed ? shortPlan(note ?? tier) : ""
         guard let key else { return }
         let menu = NSMenu()
         menu.addItem(withTitle:L("订阅备注（仅本机）","Subscription note (local only)"),action:nil,keyEquivalent:"")
         for name in ["", "Google AI Plus", "Google AI Pro", "Google AI Ultra", "Google Workspace", "Gemini Enterprise"] {
-            let item = menu.addItem(withTitle:name.isEmpty ? L("不添加备注","No note") : name,
+            let item = menu.addItem(withTitle:name.isEmpty ? L("不添加备注","No note") : shortPlan(name),
                                     action:#selector(setNote(_:)),keyEquivalent:"")
             item.target = self
             item.representedObject = [key,name]
             item.state = (note ?? "") == name ? .on : .off
         }
         chip.menu = menu
+        if !tier.isEmpty { chip.toolTip = tier }
         if let note {
-            chip.toolTip = L("本机订阅备注：","Local subscription note: ") + note
+            chip.toolTip = L("本机订阅备注：","Local subscription note: ") + note + (tier.isEmpty ? "" : " · CLI: " + tier)
         }
     }
 
@@ -172,7 +181,6 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private let updateIcon = NSImageView()
     private let updatedAtRow = NSStackView()
     private let usageRows = Surface()
-    private let tierLabel = NSTextField(labelWithString:"")
     private var quotaResets: [(reset:QuotaReset, label:NSTextField)] = []
     private var panelQuotaResets: [(reset:QuotaReset, label:NSTextField)] = []
     private let sync = DeskButton()
@@ -348,11 +356,6 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         icon.contentTintColor = accentInk
         put(icon,in:page,32,178,20,20)
         put(text(L("剩余额度","Remaining quota"),14,.semibold),in:page,60,176,162,24)
-        tierLabel.font = .systemFont(ofSize:13,weight:.medium)
-        tierLabel.textColor = muted
-        tierLabel.alignment = .right
-        tierLabel.lineBreakMode = .byTruncatingTail
-        put(tierLabel,in:page,225,177,463,22)
         put(usageRows,in:page,32,209,656,262)
         updatedAt.font = quotaTimeFont
         updatedAt.textColor = muted
@@ -573,8 +576,6 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         guard key != usageKey else { return }
         usageKey = key
         let tier = data["plan"] as? String ?? ""
-        tierLabel.stringValue = tier.isEmpty ? "" : "CLI · " + tier
-        tierLabel.toolTip = tierLabel.stringValue
         if viewedPlan != tier {
             viewedPlan = tier
             rebuildPicker()
@@ -875,7 +876,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             chip.tag = position
             chip.viewed = position == quickIndex
             chip.applied = profile.id == activeID
-            configurePlan(chip,id:profile.id,tier:"")
+            configurePlan(chip,id:profile.id,tier:tier)
             let statuses = [chip.title,chip.plan,chip.viewed ? L("正在查看", "Previewing") : "",chip.applied ? L("已生效", "Active") : ""]
             chip.setAccessibilityLabel(statuses.filter { !$0.isEmpty }.joined(separator:L("，", ", ")))
             chip.toolTip = [chip.accessibilityLabel(),chip.toolTip].compactMap { $0 }.joined(separator:" · ")
@@ -888,9 +889,9 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         put(strip,in:page,17,57,454,42)
         chips.scrollToVisible(viewedFrame)
 
-        let heading = tier.isEmpty ? L("额度", "Quota") : tier
+        let heading = L("剩余额度", "Remaining quota")
         let plan = text(heading,14,.semibold)
-        plan.toolTip = heading
+        plan.toolTip = tier.isEmpty ? heading : tier
         put(plan,in:page,20,111,247,22)
         if let updated = data["updated"] as? Double, updated > 0 {
             let label = text(L("上次更新 ", "Updated ") + QuotaUpdateTime.label(for:Date(timeIntervalSince1970:updated)),11,.medium,muted)

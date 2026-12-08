@@ -87,11 +87,12 @@ extension Controller {
                         precondition(!labels(view).contains("—"))
                     }
                     precondition(usageRows.frame.height == 127)
-                    precondition(tierLabel.stringValue == "CLI · Antigravity Starter Quota")
+                    precondition(shortPlan(fixture.0) == "Starter")
+                    precondition(shortPlan("Google AI Pro") == "Pro" && shortPlan("Antigravity Ultra Quota") == "Ultra")
                     let chip = chipRow.subviews.compactMap { $0 as? AccountChip }.first!
-                    setNote(chip.menu!.item(withTitle:"Google AI Plus")!)
+                    setNote(chip.menu!.item(withTitle:"Plus")!)
                     let marked = chipRow.subviews.compactMap { $0 as? AccountChip }.first!
-                    precondition(marked.plan == "Google AI Plus" && viewedPlan == fixture.0)
+                    precondition(marked.plan == "Plus" && viewedPlan == fixture.0)
                     let initialKey = noteKey(originalAccount)
                     identities[originalAccount] = "different@example.org"
                     precondition(noteKey(originalAccount) != initialKey)
