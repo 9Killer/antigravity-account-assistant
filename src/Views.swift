@@ -434,7 +434,7 @@ final class AccountChip: HoverButton {
     var applied = false
 
     private var planWidth: CGFloat {
-        plan.isEmpty ? 0 : min(124,ceil((plan as NSString).size(withAttributes:[.font:Self.planFont]).width)+14)
+        plan.isEmpty ? 0 : min(184,ceil((plan as NSString).size(withAttributes:[.font:Self.planFont]).width)+14)
     }
 
     private var trailingSpace: CGFloat { applied ? 30 : 10 }

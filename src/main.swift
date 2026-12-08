@@ -1,4 +1,5 @@
 import AppKit
+import CryptoKit
 
 struct Account: Codable {
     let id: String
@@ -21,6 +22,84 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private var probing = Set<String>()
     private var quotaGroups: [(key:String,title:String)] { [(key:"gemini", title:"Gemini"), (key:"3p", title:L("第三方模型", "Third-party models"))] }
 
+    // A Google subscription and the CLI quota tier can have different names.
+    // Only an explicit, local note can label a subscription the CLI does not report.
+    private func noteKey(_ id:String) -> String? {
+        guard let email = identities[id], !email.isEmpty else { return nil }
+        let digest = SHA256.hash(data:Data((id + "|" + email.lowercased()).utf8))
+        return "subscription." + digest.map { String(format:"%02x",$0) }.joined()
+    }
+
+    private func configurePlan(_ chip:AccountChip, id:String, tier:String) {
+        let key = noteKey(id)
+        let note = key.flatMap { defaults.string(forKey:$0) }
+        chip.plan = chip.viewed ? (note ?? tier) : ""
+        guard let key else { return }
+        let menu = NSMenu()
+        menu.addItem(withTitle:L("订阅备注（仅本机）","Subscription note (local only)"),action:nil,keyEquivalent:"")
+        for name in ["", "Google AI Plus", "Google AI Pro", "Google AI Ultra", "Google Workspace", "Gemini Enterprise"] {
+            let item = menu.addItem(withTitle:name.isEmpty ? L("不添加备注","No note") : name,
+                                    action:#selector(setNote(_:)),keyEquivalent:"")
+            item.target = self
+            item.representedObject = [key,name]
+            item.state = (note ?? "") == name ? .on : .off
+        }
+        chip.menu = menu
+        if let note {
+            chip.toolTip = L("本机订阅备注：","Local subscription note: ") + note
+        }
+    }
+
+    @objc private func setNote(_ sender:NSMenuItem) {
+        guard let pair = sender.representedObject as? [String], pair.count == 2 else { return }
+        if pair[1].isEmpty { defaults.removeObject(forKey:pair[0]) }
+        else { defaults.set(pair[1],forKey:pair[0]) }
+        rebuildPicker()
+        if quickPanel.isShown { drawQuickPanel() }
+    }
+
+    private struct QuotaCard {
+        let row: [String:String]
+        let title: String
+        let index: Int
+        let provider: String
+        let icons: [String]
+    }
+
+    private func quotaCards(_ rows:[[String:String]]) -> [QuotaCard] {
+        let periods = [("-5h",L("5 小时","5 hours")),("-weekly",L("本周","Weekly")),
+                       ("-daily",L("每日","Daily")),("-monthly",L("每月","Monthly"))]
+        var seen = Set<String>()
+        let cards = rows.compactMap { row -> QuotaCard? in
+            guard let key = row["name"], !key.isEmpty, seen.insert(key).inserted else { return nil }
+            let period = periods.first { key.hasSuffix($0.0) }
+            let model = String(key.dropLast(period?.0.count ?? 0))
+            let group = quotaGroups.firstIndex { $0.key == model }
+            let label = group.map { $0 == 1 ? L("第三方模型","Third-party") : quotaGroups[$0].title } ?? model
+            let title = label + (period.map { " · " + $0.1 } ?? "")
+            let index = (group ?? 2)*2 + (period?.0 == "-weekly" ? 1 : 0)
+            return QuotaCard(row:row,title:title,index:index,
+                             provider:group == 0 ? "Google" : group == 1 ? "Claude / GPT" : "",
+                             icons:group == 0 ? ["gemini-color"] : group == 1 ? ["claude-color","openai"] : [])
+        }
+        return cards.sorted { ($0.index,$0.title) < ($1.index,$1.title) }
+    }
+
+    // Keep the panel bounded even when the provider adds more quota buckets.
+    private func installGrid(_ grid:Surface, in host:Surface, height:CGFloat) {
+        if grid.frame.height <= height {
+            host.addSubview(grid)
+        } else {
+            let scroll = NSScrollView()
+            scroll.drawsBackground = false
+            scroll.hasVerticalScroller = true
+            scroll.scrollerStyle = .overlay
+            put(scroll,in:host,0,0,grid.frame.width,height)
+            scroll.documentView = grid
+            grid.scroll(.zero)
+        }
+    }
+
     private func titleFor(_ account:Account) -> String {
         if let email = identities[account.id], !email.isEmpty { return email }
         return L("待识别的 Google 账号", "Unidentified Google account")
@@ -36,9 +115,9 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             chip.isBordered = false
             chip.viewed = position == index
             chip.applied = account.id == activeID
-            chip.plan = chip.viewed ? viewedPlan : ""
+            configurePlan(chip,id:account.id,tier:viewedPlan)
             chip.setAccessibilityLabel([chip.title, chip.plan, chip.viewed ? L("正在查看", "Previewing") : "", chip.applied ? L("已生效", "Active") : ""].filter { !$0.isEmpty }.joined(separator:L("，", ", ")))
-            chip.toolTip = chip.accessibilityLabel()
+            chip.toolTip = [chip.accessibilityLabel(),chip.toolTip].compactMap { $0 }.joined(separator:" · ")
             let width = chip.preferredWidth
             put(chip,in:chipRow,x,0,width,36)
             if chip.viewed { selectedFrame = chip.frame }
@@ -93,6 +172,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private let updateIcon = NSImageView()
     private let updatedAtRow = NSStackView()
     private let usageRows = Surface()
+    private let tierLabel = NSTextField(labelWithString:"")
     private var quotaResets: [(reset:QuotaReset, label:NSTextField)] = []
     private var panelQuotaResets: [(reset:QuotaReset, label:NSTextField)] = []
     private let sync = DeskButton()
@@ -263,33 +343,16 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         let rule = NSBox()
         rule.boxType = .separator
         put(rule,in:page,32,162,655,1)
-        let periods = [
-            (title:L("5 小时", "5 hours"), symbol:"clock", fill:adaptive(0xE5F1FA,0x263B4D), tint:adaptive(0x296990,0xAAD8F5)),
-            (title:L("本周", "Weekly"), symbol:"calendar", fill:adaptive(0xECEAF9,0x35324E), tint:adaptive(0x524A8C,0xD1C9FA))
-        ]
-        for (column, period) in periods.enumerated() {
-            let x = CGFloat(32 + column * 334)
-            let centerY: CGFloat = 188
-            let badge = Surface()
-            badge.fill = period.fill
-            badge.radius = 8
-            put(badge,in:page,x,centerY-13,26,26)
-            let icon = NSImageView()
-            icon.image = NSImage(systemSymbolName:period.symbol,accessibilityDescription:nil)?
-                .withSymbolConfiguration(.init(pointSize:13,weight:.semibold))
-            icon.contentTintColor = period.tint
-            put(icon,in:badge,5,5,16,16)
-            let title = NSTextField(labelWithString:period.title)
-            let titleCell = CenteredTextCell(textCell:period.title)
-            titleCell.font = .systemFont(ofSize:14,weight:.semibold)
-            titleCell.textColor = ink
-            title.cell = titleCell
-            title.setAccessibilityLabel(period.title + L("剩余额度", " quota remaining"))
-            put(title,in:page,x+34,centerY-13,62,26)
-            let divider = NSBox()
-            divider.boxType = .separator
-            put(divider,in:page,x+96,centerY-0.5,226,1)
-        }
+        let icon = NSImageView()
+        icon.image = NSImage(systemSymbolName:"chart.bar.fill",accessibilityDescription:nil)
+        icon.contentTintColor = accentInk
+        put(icon,in:page,32,178,20,20)
+        put(text(L("剩余额度","Remaining quota"),14,.semibold),in:page,60,176,162,24)
+        tierLabel.font = .systemFont(ofSize:13,weight:.medium)
+        tierLabel.textColor = muted
+        tierLabel.alignment = .right
+        tierLabel.lineBreakMode = .byTruncatingTail
+        put(tierLabel,in:page,225,177,463,22)
         put(usageRows,in:page,32,209,656,262)
         updatedAt.font = quotaTimeFont
         updatedAt.textColor = muted
@@ -510,55 +573,63 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         guard key != usageKey else { return }
         usageKey = key
         let tier = data["plan"] as? String ?? ""
+        tierLabel.stringValue = tier.isEmpty ? "" : "CLI · " + tier
+        tierLabel.toolTip = tierLabel.stringValue
         if viewedPlan != tier {
             viewedPlan = tier
             rebuildPicker()
         }
         let rows = data["rows"] as? [[String:String]] ?? []
         viewedUsageDate = timestamp > 0 ? Date(timeIntervalSince1970:timestamp) : nil
-        let known = quotaGroups.flatMap { group in
-            [(group.key+"-5h",group.title),(group.key+"-weekly",group.title)]
-        }
-        var cards = known
-        for row in rows {
-            if let id = row["name"], !known.contains(where:{$0.0 == id}) { cards.append((id,id)) }
-        }
+        let cards = quotaCards(rows)
         quotaResets.removeAll()
         usageRows.subviews.forEach { $0.removeFromSuperview() }
-        usageRows.setFrameSize(NSSize(width:656,height:max(262,((cards.count+1)/2)*134-6)))
+        let height = max(127,((cards.count+1)/2)*134-7)
+        let grid = Surface(frame:NSRect(x:0,y:0,width:656,height:height))
+        usageRows.setFrameSize(NSSize(width:656,height:min(height,261)))
+        installGrid(grid,in:usageRows,height:261)
+        if cards.isEmpty {
+            grid.fill = sidebarFill
+            grid.radius = 13
+            let message = text(L("暂无额度数据，请刷新或在 CLI 中查看 /usage","No quota data. Refresh or check /usage in the CLI."),13,.medium,muted)
+            message.alignment = .center
+            put(message,in:grid,12,52,632,24)
+        }
         for (i,card) in cards.enumerated() {
-            let row = rows.first(where:{$0["name"] == card.0})
-            let disabled = row?["availability"] == "disabled"
-            let value = row?["remaining"] ?? "—"
-            let box = Surface(); box.fill = quotaCardFills[i%4]; box.radius = 13
-            put(box,in:usageRows,CGFloat((i%2)*334),CGFloat((i/2)*134),322,127)
-            addWater(to:box,row:row,index:i)
-            let brands = i < 2 ? ["gemini-color"] : i < 4 ? ["claude-color","openai"] : []
+            let row = card.row
+            let disabled = row["availability"] == "disabled"
+            let value = disabled ? "—" : row["remaining"] ?? "—"
+            let width:CGFloat = i%2 == 0 && i == cards.count-1 ? 656 : 322
+            let box = Surface(); box.fill = quotaCardFills[card.index%4]; box.radius = 13
+            put(box,in:grid,CGFloat((i%2)*334),CGFloat((i/2)*134),width,127)
+            addWater(to:box,row:row,index:card.index)
+            let brands = card.icons
             for (offset,brand) in brands.enumerated() {
                 let watermark = NSImageView()
                 watermark.image = Bundle.main.url(forResource:brand,withExtension:"png").flatMap(NSImage.init(contentsOf:))
                 watermark.imageScaling = .scaleProportionallyUpOrDown
                 watermark.alphaValue = 0.22
-                put(watermark,in:box,CGFloat(249 - (brands.count-1-offset)*52),27,50,50)
+                put(watermark,in:box,width-73-CGFloat((brands.count-1-offset)*52),27,50,50)
             }
-            let title = text(card.1,16,.semibold)
-            title.toolTip = card.1
-            put(title,in:box,15,10,184,22)
-            if i < 4 {
-                let period = text(i < 2 ? "Google" : "Claude / GPT",12,.medium,muted)
-                period.alignment = .right
-                put(period,in:box,206,12,95,17)
+            let title = text(card.title,15,.semibold)
+            title.toolTip = card.title
+            put(title,in:box,15,10,width-(card.provider.isEmpty ? 30 : 115),22)
+            if !card.provider.isEmpty {
+                let provider = text(card.provider,12,.medium,muted)
+                provider.alignment = .right
+                put(provider,in:box,width-105,12,90,17)
             }
             let amount = text(value,30,.semibold)
             amount.font = .monospacedDigitSystemFont(ofSize:31,weight:.semibold)
-            put(amount,in:box,16,35,284,38)
-            if row?["remaining"] == nil {
-                put(text(disabled ? L("此账号不可用", "Unavailable for this account") : L("未返回额度", "No quota reported"),11,.medium,muted),in:box,15,76,170,18)
+            amount.toolTip = value
+            put(amount,in:box,16,35,width-32,38)
+            if disabled || row["remaining"] == nil {
+                put(text(disabled ? L("此账号不可用", "Unavailable for this account") : L("未返回额度", "No quota reported"),11,.medium,muted),in:box,15,76,width-30,18)
             }
             let resetLabel = text(disabled ? "" : L("暂无重置时间", "No reset time"),12,.medium,muted)
             resetLabel.font = quotaTimeFont
-            put(resetLabel,in:box,15,98,290,20)
-            if let reset = QuotaReset(row?["reset"]) {
+            put(resetLabel,in:box,15,98,width-30,20)
+            if !disabled, let reset = QuotaReset(row["reset"]) {
                 quotaResets.append((reset,resetLabel))
             }
         }
@@ -804,9 +875,10 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             chip.tag = position
             chip.viewed = position == quickIndex
             chip.applied = profile.id == activeID
-            let statuses = [chip.title,chip.viewed ? L("正在查看", "Previewing") : "",chip.applied ? L("已生效", "Active") : ""]
+            configurePlan(chip,id:profile.id,tier:"")
+            let statuses = [chip.title,chip.plan,chip.viewed ? L("正在查看", "Previewing") : "",chip.applied ? L("已生效", "Active") : ""]
             chip.setAccessibilityLabel(statuses.filter { !$0.isEmpty }.joined(separator:L("，", ", ")))
-            chip.toolTip = chip.accessibilityLabel()
+            chip.toolTip = [chip.accessibilityLabel(),chip.toolTip].compactMap { $0 }.joined(separator:" · ")
             put(chip,in:chips,chipX,0,chip.preferredWidth,36)
             if chip.viewed { viewedFrame = chip.frame }
             chipX += chip.preferredWidth + 8
@@ -817,11 +889,13 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         chips.scrollToVisible(viewedFrame)
 
         let heading = tier.isEmpty ? L("额度", "Quota") : tier
-        put(text(heading,14,.semibold),in:page,20,111,222,22)
+        let plan = text(heading,14,.semibold)
+        plan.toolTip = heading
+        put(plan,in:page,20,111,247,22)
         if let updated = data["updated"] as? Double, updated > 0 {
             let label = text(L("上次更新 ", "Updated ") + QuotaUpdateTime.label(for:Date(timeIntervalSince1970:updated)),11,.medium,muted)
             label.alignment = .right
-            put(label,in:page,249,112,219,19)
+            put(label,in:page,269,112,199,19)
         }
         if rows.isEmpty {
             let empty = Surface()
@@ -851,40 +925,48 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     }
 
     private func usageCards(_ rows:[[String:String]]) -> Surface {
-        let periods = [(suffix:"-5h", title:L("5 小时", "5 hours")), (suffix:"-weekly", title:L("本周", "Weekly"))]
-        let grid = Surface(frame:NSRect(x:0,y:0,width:448,height:136))
+        let cards = quotaCards(rows)
+        let host = Surface(frame:NSRect(x:0,y:0,width:448,height:136))
+        let height = max(130,((cards.count+1)/2)*68-6)
+        let grid = Surface(frame:NSRect(x:0,y:0,width:448,height:height))
+        installGrid(grid,in:host,height:136)
         let now = Date()
-        for (groupIndex, group) in quotaGroups.enumerated() {
-            for (periodIndex, period) in periods.enumerated() {
-                let index = groupIndex * periods.count + periodIndex
-                let row = rows.first { $0["name"] == group.key+period.suffix }
-                let disabled = row?["availability"] == "disabled"
-                let value = row?["remaining"] ?? "—"
-                let card = Surface()
-                card.radius = 11
-                card.fill = quotaCardFills[index]
-                put(card,in:grid,CGFloat(periodIndex*228),CGFloat(groupIndex*68),220,62)
-                addWater(to:card,row:row,index:index)
-                let groupLabel = group.key == "3p" ? L("第三方模型", "Third-party") : group.title
-                let heading = text(groupLabel+" · "+period.title,11,.semibold)
-                heading.toolTip = group.title+" · "+period.title
-                put(heading,in:card,11,7,139,16)
-                let amount = text(value,13,.semibold)
-                amount.font = .monospacedDigitSystemFont(ofSize:13,weight:.semibold)
+        for (i,entry) in cards.enumerated() {
+            let row = entry.row
+            let disabled = row["availability"] == "disabled"
+            let value = disabled ? "—" : row["remaining"] ?? "—"
+            let width:CGFloat = i%2 == 0 && i == cards.count-1 ? 448 : 220
+            let h:CGFloat = cards.count <= 2 ? 130 : 62
+            let card = Surface()
+            card.radius = 11
+            card.fill = quotaCardFills[entry.index%4]
+            put(card,in:grid,CGFloat(i%2)*228,CGFloat(i/2)*68,width,h)
+            addWater(to:card,row:row,index:entry.index)
+            let heading = text(entry.title,h > 62 ? 13 : 11,.semibold)
+            heading.toolTip = entry.title
+            let amount = text(value,13,.semibold)
+            amount.font = .monospacedDigitSystemFont(ofSize:h > 62 ? 25 : 13,weight:.semibold)
+            amount.toolTip = value
+            if h > 62 {
+                put(heading,in:card,12,12,width-24,19)
+                put(amount,in:card,12,42,width-24,34)
+            } else {
+                let amountWidth = min(width/2,max(47,ceil(amount.fittingSize.width)+2))
+                put(heading,in:card,11,7,width-amountWidth-26,16)
                 amount.alignment = .right
-                put(amount,in:card,157,6,52,18)
-                let reset = QuotaReset(row?["reset"])
-                let message = disabled ? L("此账号不可用", "Unavailable for this account") : row == nil ? L("未返回额度", "No quota reported") : L("暂无重置时间", "No reset time")
-                let deadline = text(reset?.label(at:now,compact:true) ?? message,11,.medium,muted)
-                deadline.font = .monospacedDigitSystemFont(ofSize:11,weight:.medium)
-                put(deadline,in:card,11,39,197,16)
-                if let reset {
-                    deadline.toolTip = reset.label(at:now)
-                    panelQuotaResets.append((reset,deadline))
-                }
+                put(amount,in:card,width-11-amountWidth,6,amountWidth,18)
+            }
+            let reset = disabled ? nil : QuotaReset(row["reset"])
+            let message = disabled ? L("此账号不可用","Unavailable for this account") : L("暂无重置时间","No reset time")
+            let deadline = text(reset?.label(at:now,compact:true) ?? message,11,.medium,muted)
+            deadline.font = .monospacedDigitSystemFont(ofSize:11,weight:.medium)
+            put(deadline,in:card,11,h-23,width-22,16)
+            if let reset {
+                deadline.toolTip = reset.label(at:now)
+                panelQuotaResets.append((reset,deadline))
             }
         }
-        return grid
+        return host
     }
 }
 

@@ -77,7 +77,9 @@ agydesk() {
 
 ## Check Antigravity CLI quotas and reset times
 
-Select an email and click **Refresh**. The left column shows five-hour limits and the right shows weekly limits. Each Gemini or third-party card shows the percentage remaining, a countdown and the reset time. A missing value means the CLI did not report a balance.
+Select an email and click **Refresh**. The window and menu bar adapt to the quotas reported by Antigravity CLI. Cards show the model, period, remaining percentage or amount, and reset time when available. A single weekly Gemini quota fills one wide card. Scroll to see more than four quotas. Missing quotas are never shown as zero.
+
+**Your Google subscription and CLI quota tier may differ.** For example, the CLI may report `Antigravity Starter Quota` for a Google AI Plus account. Right-click an email to add a local subscription note or choose **No note** to clear it. The note helps identify the account and has no effect on access or quota.
 
 <p align="center">
   <picture>
