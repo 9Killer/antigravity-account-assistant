@@ -160,22 +160,45 @@ raise SystemExit(engine.main(['terminal', *sys.argv[1:]]))
     local = engine.read(secondary_settings,{})
     local.update(permissions={'local':'ask'}, trustedWorkspaces=['secondary-only'])
     engine.save(secondary_settings,local)
-    local_bytes = secondary_settings.read_bytes()
     source_settings = dict(model='first-model', altScreenMode='on', permissions={'primary':'allow'},
-                           trustedWorkspaces=['primary-only'], statusLine={'command':'primary-only'})
+                           trustedWorkspaces=['primary-only'], statusLine={'command':'/usr/bin/true'})
     engine.save(primary_settings,source_settings)
+    config = base/'primary-home'/'.gemini/config'
+    config.mkdir()
+    (config/'AGENTS.md').write_text('Shared instructions')
+    (config/'skills').mkdir()
+    (config/'memory').mkdir()
+    def assert_shared():
+        actual = engine.read(secondary_settings,{})
+        assert 'statusline.py' in actual.pop('statusLine')['command']
+        assert actual == {k:v for k,v in source_settings.items() if k != 'statusLine'}
     with window(b,'preferences') as cid:
         assert latest(b) == cid
-        assert engine.read(project/'override-preferences',{}) == dict(model='first-model',altScreenMode='on')
+        assert_shared()
+        profile = secondary_settings.parents[1]/'config'
+        assert (profile/'AGENTS.md').resolve() == config/'AGENTS.md'
+        assert (profile/'skills').resolve() == config/'skills'
+        assert not (profile/'memory').exists()
     source_settings.update(model='second-model',altScreenMode='off')
     engine.save(primary_settings,source_settings)
     with window(b,'latest-preferences',['-c']) as resumed:
         assert resumed == cid
-        assert engine.read(project/'override-latest-preferences',{}) == dict(model='second-model',altScreenMode='off')
+        assert_shared()
     with window(b,'explicit-model',['--model','manual']):
-        assert engine.read(project/'override-explicit-model',{}) == dict(altScreenMode='off')
+        assert not (project/'override-explicit-model').exists()
     with window(b,'explicit-settings',['--settings','{"model":"manual"}']):
         assert engine.read(project/'override-explicit-settings',{}) == dict(model='manual')
-    assert secondary_settings.read_bytes() == local_bytes
     assert engine.read(primary_settings,{}) == source_settings
-    print('PASS: new and resumed sessions pick up current primary preferences; explicit options and account-local permissions survive.')
+    print('PASS: new and resumed sessions pick up shared settings, permissions and resources; explicit options and account-local history survive.')
+
+    # The user's configuration remains discoverable with no keychain mapping.
+    (engine.ROOT/'keychain-account.json').unlink()
+    source_settings.update(model='unmapped-model')
+    engine.save(primary_settings,source_settings)
+    with window(b,'unmapped-config'):
+        assert_shared()
+        assert (profile/'AGENTS.md').resolve() == config/'AGENTS.md'
+    primary_settings.unlink()
+    with window(b,'missing-user-settings'):
+        assert engine.read(secondary_settings,{})['model'] == 'unmapped-model'
+    print('PASS: user configuration works without an account mapping and missing files preserve profile settings.')

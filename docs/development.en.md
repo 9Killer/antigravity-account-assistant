@@ -41,7 +41,7 @@ The last command starts the app under the current macOS user and can access that
 
 1. The UI allocates a random UUID per account. The login sheet passes the one-time code through a pipe to the corresponding CLI process. Refresh after login to retrieve identity and quota data.
 2. Selecting an account chip changes the preview. Applying the account writes its ID to local `selected.json`. Each terminal launched through the helper reads that selection at startup.
-3. New profiles use separate home directories and file-based CLI credentials. An existing primary-account mapping in `keychain-account.json` can point to the real home directory and keychain. The assistant does not export keychain tokens to initialize new profiles. With a primary mapping, secondary accounts can inherit the model and alternate-screen preferences while retaining their own permissions and trusted workspaces.
+3. New profiles use separate home directories and file-based CLI credentials. An existing primary-account mapping in `keychain-account.json` can point to the real home directory and keychain. The assistant does not export keychain tokens to initialize new profiles. At launch, each profile uses the Mac user’s agy settings and shares existing configuration entries for MCP, plugins and skills. Configuration discovery works independently of the keychain account mapping.
 4. A status-line callback records conversation IDs seen by each managed terminal. On exit the worker checks database ownership, takes a SQLite snapshot and runs `PRAGMA quick_check`. Concurrent terminals in one project can therefore back up separate conversations.
 
 ## Test and troubleshoot

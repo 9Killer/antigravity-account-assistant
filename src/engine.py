@@ -53,29 +53,68 @@ def running(name='session.lock'):
         return True
 
 
+# These are user configuration entries. Other directories hold account state,
+# including project data, memory, credentials and conversations.
+SHARED_CONFIG = ('config.json', 'mcp_config.json', 'AGENTS.md', 'skills',
+                 'plugins', 'mcp', 'sidecars', 'node_modules')
+
+
+def share_config(source, home):
+    target = home / '.gemini/config'
+    if not source.is_dir() and not target.is_dir():
+        return
+    target.mkdir(parents=True, exist_ok=True)
+    for name in SHARED_CONFIG:
+        original, entry = source/name, target/name
+        if entry.is_symlink() and os.readlink(entry) == str(original):
+            if not original.exists():
+                entry.unlink()
+            continue
+        if not original.exists():
+            continue
+        if entry.exists() or entry.is_symlink():
+            backup = Path(tempfile.mkdtemp(prefix='config-', dir=home))
+            entry.rename(backup/name)
+        entry.symlink_to(original, target_is_directory=original.is_dir())
+
+
 def account_env(account):
     account = str(uuid.UUID(account))
     home = ROOT / 'profiles' / account
     cli = home / '.gemini/antigravity-cli'
     cli.mkdir(parents=True, exist_ok=True)
-    primary = account == read(ROOT/'keychain-account.json', None)
-    session_home = Path.home() if primary else home
+    user_home = Path.home()
+    # The mapping only selects the native account's credential and history backend.
+    uses_keychain = account == read(ROOT/'keychain-account.json', None)
+    session_home = user_home if uses_keychain else home
     conversation_folder(session_home)
-    # The official CLI writes quota updates on state changes in interactive sessions.
     settings_path = cli / 'settings.json'
-    settings = read(settings_path, {})
-    command = shlex.join(['/usr/bin/python3', str(Path(__file__).with_name('statusline.py').resolve()),
-                          str(ROOT/'usage'/(account+'.json'))])
-    status_line = {'type':'command','command':command}
-    if settings.get('statusLine') != status_line:
-        settings['statusLine'] = status_line
-        save(settings_path, settings)
+    command = ['/usr/bin/python3', str(Path(__file__).with_name('statusline.py').resolve()),
+               str(ROOT/'usage'/(account+'.json'))]
+    with lock('config-'+account+'.lock'):
+        local_settings = read(settings_path, {})
+        settings = local_settings.copy()
+        if session_home != user_home:
+            # Discover user configuration even when no account uses the keychain.
+            try:
+                shared = read(user_home/'.gemini/antigravity-cli/settings.json', None)
+            except (OSError, ValueError):
+                shared = None
+            if isinstance(shared, dict):
+                settings = shared.copy()
+                status_line = settings.get('statusLine')
+                if isinstance(status_line, dict) and isinstance(status_line.get('command'), str):
+                    command.append(status_line['command'])
+            share_config(user_home/'.gemini/config', session_home)
+        settings['statusLine'] = {'type':'command','command':shlex.join(command)}
+        if settings != local_settings:
+            save(settings_path, settings)
     env = os.environ.copy()
     for key in list(env):
         if key.startswith(('GEMINI_', 'GOOGLE_', 'CLOUDSDK_', 'AGY_', 'ANTIGRAVITY_', 'XDG_')):
             del env[key]
     env['HOME'] = str(session_home)
-    if not primary:
+    if not uses_keychain:
         env['AGY_CLI_FORCE_FILE_TOKEN_STORAGE'] = '1'
     env['PATH'] = '/opt/homebrew/bin:/usr/local/bin:' + env.get('PATH', '/usr/bin:/bin')
     return session_home, env
@@ -87,22 +126,7 @@ def session_args(account, args=()):
         return []
     source = Path.home()/'.gemini/antigravity-cli/settings.json'
     if account != primary:
-        # Leave native subcommands and a caller-supplied settings file/JSON intact.
-        if args and not args[0].startswith('-'):
-            return []
-        if any(arg == '--settings' or arg.startswith('--settings=') for arg in args):
-            return []
-        try:
-            settings = read(source, {})
-        except (OSError, ValueError):
-            return []
-        if not isinstance(settings, dict):
-            return []
-        preferences = {key: settings[key] for key in ('model', 'altScreenMode')
-                       if isinstance(settings.get(key), str) and settings[key]}
-        if any(arg == '--model' or arg.startswith('--model=') for arg in args):
-            preferences.pop('model', None)
-        return ['--settings', json.dumps(preferences)] if preferences else []
+        return []
 
     if args and args[0] not in ('-c','--continue','--conversation','--resume','-r'):
         return []
