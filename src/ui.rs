@@ -1,12 +1,16 @@
+mod classic;
+use classic::{card, chip};
+#[cfg(target_os = "macos")]
+mod native;
 use crate::core::Id;
 use crate::core::*;
 use chrono::{DateTime, Local};
 use eframe::egui::*;
 use serde_json::{json, Value as V};
 use std::{process::Command, sync::mpsc, time::Duration};
-const INK: Color32 = Color32::from_rgb(25, 39, 65);
-const BLUE: Color32 = Color32::from_rgb(42, 89, 196);
-const MUTED: Color32 = Color32::from_rgb(79, 98, 125);
+const INK: Color32 = Color32::from_rgb(29, 35, 48);
+const BLUE: Color32 = Color32::from_rgb(52, 75, 146);
+const MUTED: Color32 = Color32::from_rgb(89, 98, 118);
 const APP: &[u8] = include_bytes!("assets/app.png");
 fn bitmap(b: &[u8]) -> image::RgbaImage {
     image::load_from_memory(b).unwrap().into_rgba8()
@@ -23,6 +27,24 @@ fn texture(ctx: &Context, b: &[u8], name: &str) -> TextureHandle {
     )
 }
 fn fonts(ctx: &Context) {
+    #[cfg(not(target_os = "macos"))]
+    let latin = [
+        "C:/Windows/Fonts/segoeui.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf",
+    ]
+    .iter()
+    .find_map(|path| std::fs::read(path).ok());
+    let mut defs = FontDefinitions::default();
+    #[cfg(not(target_os = "macos"))]
+    if let Some(bytes) = latin {
+        defs.font_data
+            .insert("system latin".into(), FontData::from_owned(bytes).into());
+        defs.families
+            .get_mut(&FontFamily::Proportional)
+            .unwrap()
+            .insert(0, "system latin".into());
+    }
     let mut db = fontdb::Database::new();
     for path in [
         "/System/Library/Fonts/STHeiti Medium.ttc",
@@ -62,16 +84,15 @@ fn fonts(ctx: &Context) {
         })
     {
         db.with_face_data(face.id, |bytes, index| {
-            let mut defs = FontDefinitions::default();
             let mut data = FontData::from_owned(bytes.to_vec());
             data.index = index;
             defs.font_data.insert("cjk".into(), data.into());
             for list in defs.families.values_mut() {
                 list.push("cjk".into())
             }
-            ctx.set_fonts(defs);
         });
     };
+    ctx.set_fonts(defs);
 }
 fn l(zh: bool, a: &'static str, b: &'static str) -> &'static str {
     if zh {
@@ -132,104 +153,9 @@ fn reset(r: &V, zh: bool) -> String {
     format!(
         "{duration} {} · {}",
         l(zh, "后重置", "to reset"),
-        d.with_timezone(&Local).format("%m/%d %H:%M")
+        d.with_timezone(&Local)
+            .format(l(zh, "%-m月%-d日 %H:%M", "%b %-d %H:%M"))
     )
-}
-fn card(
-    ui: &mut Ui,
-    r: &V,
-    all: &[V],
-    width: f32,
-    zh: bool,
-    motion: bool,
-    icons: &[TextureHandle],
-) {
-    let key = text(&r["name"]);
-    let third = key.starts_with("3p-");
-    let weekly = key.ends_with("weekly");
-    let (bg, accent) = match (third, weekly) {
-        (false, false) => ([226, 241, 255], [92, 164, 230]),
-        (false, true) => ([239, 237, 255], [143, 133, 224]),
-        (true, false) => ([255, 236, 232], [231, 135, 115]),
-        _ => ([255, 244, 219], [232, 175, 62]),
-    };
-    let (rect, _) = ui.allocate_exact_size(vec2(width, 142.), Sense::hover());
-    let p = ui.painter_at(rect);
-    p.rect_filled(rect, 16, Color32::from_rgb(bg[0], bg[1], bg[2]));
-    let remaining = text(&r["remaining"]);
-    let fraction = remaining.trim_end_matches('%').parse::<f32>().unwrap_or(0.) / 100.;
-    if remaining.ends_with('%') && fraction > 0. {
-        let t = if motion {
-            ui.input(|i| i.time as f32)
-        } else {
-            0.
-        };
-        for (offset, opacity) in [(0., 48), (2., 65)] {
-            let mut mesh = Mesh::default();
-            let mix = |i: usize| {
-                ((bg[i] as i32 * (200 - opacity) + accent[i] as i32 * opacity) / 200) as u8
-            };
-            let c = Color32::from_rgb(mix(0), mix(1), mix(2));
-            for i in 0..=100u32 {
-                let x = width * i as f32 / 100.;
-                let edge = (16. - x.min(width - x)).max(0.);
-                let pad = 16. - (256. - edge * edge).max(0.).sqrt();
-                let y = (rect.height() * (1. - fraction)
-                    + (x * 0.027 + t * (1. + offset * 0.25) + offset).sin() * 3.)
-                    .clamp(pad, rect.height() - pad);
-                mesh.colored_vertex(rect.min + vec2(x, y), c);
-                mesh.colored_vertex(rect.min + vec2(x, rect.height() - pad), c);
-                let n = i * 2;
-                if n >= 2 {
-                    mesh.add_triangle(n - 2, n - 1, n);
-                    mesh.add_triangle(n - 1, n, n + 1)
-                }
-            }
-            p.add(Shape::mesh(mesh));
-        }
-    }
-    for (j, i) in (if third {
-        vec![2, 3]
-    } else if key.starts_with("gemini-") {
-        vec![1]
-    } else {
-        vec![]
-    })
-    .into_iter()
-    .enumerate()
-    {
-        p.image(
-            icons[i].id(),
-            Rect::from_min_size(
-                rect.right_top() + vec2(-63. - j as f32 * 42., 43.),
-                vec2(46., 46.),
-            ),
-            Rect::from_min_max(Pos2::ZERO, pos2(1., 1.)),
-            Color32::from_white_alpha(88),
-        );
-    }
-    let put = |y: f32, s: &str, size: f32, color| {
-        p.text(
-            rect.min + vec2(16., y),
-            Align2::LEFT_TOP,
-            s,
-            FontId::proportional(size),
-            color,
-        );
-    };
-    put(13., &label(key, zh), 17., INK);
-    put(
-        37.,
-        if remaining.is_empty() {
-            "—"
-        } else {
-            remaining
-        },
-        37.,
-        INK,
-    );
-    put(85., status(r, all, zh), 14., Color32::from_rgb(145, 65, 40));
-    put(111., &reset(r, zh), 13., MUTED);
 }
 fn short(s: &str) -> &str {
     for p in ["Ultra", "Plus", "Pro", "Starter", "Free"] {
@@ -254,6 +180,7 @@ struct Desk {
     quitting: bool,
     busy: Option<mpsc::Receiver<String>>,
     message: String,
+    preferred_height: f32,
     #[cfg(not(target_os = "linux"))]
     tray: Option<tray_icon::TrayIcon>,
     #[cfg(target_os = "linux")]
@@ -413,172 +340,155 @@ impl Desk {
             ctx.request_repaint();
         });
     }
+    fn settings(&mut self, ui: &mut Ui) {
+        let zh = self.zh();
+        let t = |a, b| l(zh, a, b);
+        ui.label(format!("AgyDesk {}", env!("CARGO_PKG_VERSION")));
+        ui.separator();
+        for (k, name) in [
+            ("auto", t("跟随系统", "System")),
+            ("zh", "简体中文"),
+            ("en", "English"),
+        ] {
+            if ui.selectable_label(self.prefs["lang"] == k, name).clicked() {
+                self.prefs["lang"] = json!(k);
+                ui.ctx().send_viewport_cmd(ViewportCommand::Title(
+                    l(
+                        self.zh(),
+                        "Antigravity 账号助手",
+                        "Antigravity Account Assistant",
+                    )
+                    .into(),
+                ));
+                self.persist();
+                self.reload();
+                ui.close_menu();
+            }
+        }
+        ui.separator();
+        let mut still = self.prefs["still"] == true;
+        if ui
+            .checkbox(&mut still, t("减少动态效果", "Reduce motion"))
+            .changed()
+        {
+            self.prefs["still"] = json!(still);
+            self.persist()
+        }
+    }
     fn screen(&mut self, ui: &mut Ui) {
         let ctx = ui.ctx().clone();
         let zh = self.zh();
         let t = |a, b| l(zh, a, b);
         let idle = self.busy.is_none();
-        ui.horizontal_wrapped(|ui| {
-            ui.image((self.icons[0].id(), vec2(53., 53.)));
-            ui.vertical(|ui| {
-                ui.label(
-                    RichText::new(t("Google 账号", "Google accounts"))
-                        .size(24.)
-                        .strong(),
-                );
-                let date = self
-                    .accounts
-                    .iter()
-                    .find(|x| x.a == self.selected)
-                    .and_then(|x| x.cache["updated"].as_f64())
-                    .and_then(|s| DateTime::from_timestamp(s as i64, 0))
-                    .map(|d| d.with_timezone(&Local).format("%m/%d %H:%M").to_string())
-                    .unwrap_or_else(|| "—".into());
-                ui.label(
-                    RichText::new(format!("{}  {date}", t("上次更新", "Updated")))
-                        .color(MUTED)
-                        .size(13.),
-                );
-            });
-            ui.add_space(12.);
-            ui.add_enabled_ui(idle, |ui| {
-                ui.horizontal_wrapped(|ui| {
-                    if ui
-                        .add(
-                            Button::new(RichText::new(t("刷新", "Refresh")).color(Color32::WHITE))
-                                .fill(BLUE),
-                        )
-                        .clicked()
-                    {
-                        self.start("refresh", &ctx)
-                    }
-                    if ui.button(t("会话备份", "Backups")).clicked() {
-                        open_backups(&self.store);
-                    }
-                    if ui.button(t("添加账号", "Add account")).clicked() {
-                        match self.store.add() {
-                            Ok(a) => {
+        ui.spacing_mut().item_spacing = vec2(7., 0.);
+        self.header(ui);
+        let can_switch = self.active != Some(self.selected)
+            && self
+                .accounts
+                .iter()
+                .any(|x| x.a == self.selected && !x.email.is_empty());
+        let w = ui.available_width();
+        let (strip, _) = ui.allocate_exact_size(vec2(w, 42.), Sense::hover());
+        let scroller =
+            Rect::from_min_size(strip.min, vec2(w - if can_switch { 141. } else { 0. }, 42.));
+        ui.scope_builder(UiBuilder::new().max_rect(scroller), |ui| {
+            if !idle {
+                ui.disable();
+            }
+            ScrollArea::horizontal()
+                .max_width(scroller.width())
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        let mut dirty = false;
+                        for (i, ac) in self.accounts.iter().enumerate() {
+                            let a = ac.a;
+                            let key = a.to_string();
+                            let name = if ac.email.is_empty() {
+                                format!("{} {}", t("账号", "Account"), i + 1)
+                            } else {
+                                ac.email.clone()
+                            };
+                            let note = &self.prefs["notes"][&key];
+                            let plan = if note["email"] == ac.email {
+                                short(text(&note["plan"]))
+                            } else {
+                                short(text(&ac.cache["plan"]))
+                            };
+                            let r = chip(
+                                ui,
+                                &name,
+                                plan,
+                                a == self.selected,
+                                Some(a) == self.active,
+                                &self.icons[4],
+                            );
+                            if r.clicked() {
+                                r.scroll_to_me(Some(Align::Center));
                                 self.selected = a;
-                                self.reload();
-                                self.start("login", &ctx)
+                                self.message.clear()
                             }
-                            Err(_) => self.message = t("无法添加", "Cannot add account").into(),
-                        }
-                    }
-                    if ui.button(t("Google 登录", "Sign in")).clicked() {
-                        self.start("login", &ctx)
-                    }
-                    ui.menu_button(t("设置", "Settings"), |ui| {
-                        ui.label(format!("AgyDesk {}", env!("CARGO_PKG_VERSION")));
-                        ui.separator();
-                        for (k, name) in [
-                            ("auto", t("跟随系统", "System")),
-                            ("zh", "简体中文"),
-                            ("en", "English"),
-                        ] {
-                            if ui.selectable_label(self.prefs["lang"] == k, name).clicked() {
-                                self.prefs["lang"] = json!(k);
-                                self.persist();
-                                self.reload();
-                                ui.close_menu();
+                            if !ac.email.is_empty() {
+                                r.context_menu(|ui| {
+                                    ui.label(t("订阅备注（仅本机）", "Subscription note"));
+                                    for p in ["", "Plus", "Pro", "Ultra", "Workspace", "Enterprise"]
+                                    {
+                                        if ui
+                                            .button(if p.is_empty() {
+                                                t("清除备注", "Clear note")
+                                            } else {
+                                                p
+                                            })
+                                            .clicked()
+                                        {
+                                            self.prefs["notes"][&key] = if p.is_empty() {
+                                                V::Null
+                                            } else {
+                                                json!({"email":ac.email,"plan":p})
+                                            };
+                                            dirty = true;
+                                            ui.close_menu()
+                                        }
+                                    }
+                                });
                             }
                         }
-                        ui.separator();
-                        let mut still = self.prefs["still"] == true;
-                        if ui
-                            .checkbox(&mut still, t("减少动态效果", "Reduce motion"))
-                            .changed()
-                        {
-                            self.prefs["still"] = json!(still);
+                        if dirty {
                             self.persist()
                         }
-                    });
+                    })
                 });
-            });
         });
+        if can_switch && classic::apply(ui, strip, zh) && idle {
+            self.start("switch", &ctx)
+        }
+        ui.add_space(9.);
+        let (rule, _) = ui.allocate_exact_size(vec2(w, 1.), Sense::hover());
+        ui.painter().line_segment(
+            [rule.left_center(), rule.right_center()],
+            (0.7, Color32::from_gray(215)),
+        );
         ui.add_space(14.);
-        ui.add_enabled_ui(idle, |ui| {
-            ui.horizontal_wrapped(|ui| {
-                let mut dirty = false;
-                for (i, ac) in self.accounts.iter().enumerate() {
-                    let a = ac.a;
-                    let key = a.to_string();
-                    let name = if ac.email.is_empty() {
-                        format!("{} {}", t("账号", "Account"), i + 1)
-                    } else {
-                        ac.email.clone()
-                    };
-                    let note = &self.prefs["notes"][&key];
-                    let plan = if note["email"] == ac.email {
-                        short(text(&note["plan"]))
-                    } else {
-                        short(text(&ac.cache["plan"]))
-                    };
-                    let mark = if Some(a) == self.active {
-                        t("当前 · ", "Active · ")
-                    } else {
-                        ""
-                    };
-                    let title = format!("{mark}{name}  {plan}");
-                    let selected = a == self.selected;
-                    let r = ui.add(
-                        Button::new(RichText::new(title.trim_end()).color(if selected {
-                            BLUE
-                        } else {
-                            INK
-                        }))
-                        .fill(if selected {
-                            Color32::from_rgb(223, 234, 255)
-                        } else {
-                            Color32::WHITE
-                        })
-                        .stroke(Stroke::new(
-                            1_f32,
-                            if selected {
-                                BLUE
-                            } else {
-                                Color32::from_gray(215)
-                            },
-                        )),
-                    );
-                    if r.clicked() {
-                        self.selected = a;
-                        self.message.clear()
-                    }
-                    if !ac.email.is_empty() {
-                        r.context_menu(|ui| {
-                            ui.label(t("订阅备注（仅本机）", "Subscription note"));
-                            for p in ["", "Plus", "Pro", "Ultra", "Workspace", "Enterprise"] {
-                                if ui
-                                    .button(if p.is_empty() {
-                                        t("清除备注", "Clear note")
-                                    } else {
-                                        p
-                                    })
-                                    .clicked()
-                                {
-                                    self.prefs["notes"][&key] = if p.is_empty() {
-                                        V::Null
-                                    } else {
-                                        json!({"email":ac.email,"plan":p})
-                                    };
-                                    dirty = true;
-                                    ui.close_menu()
-                                }
-                            }
-                        });
-                    }
-                }
-                if dirty {
-                    self.persist()
-                }
-            });
-        });
-        ui.add_space(8.);
-        ui.separator();
-        ui.add_space(8.);
+        ui.spacing_mut().item_spacing = vec2(12., 7.);
         if let Some(ac) = self.accounts.iter().find(|x| x.a == self.selected) {
             let mut rows = ac.cache["rows"].as_array().cloned().unwrap_or_default();
+            let desired = classic::page_height(rows.len(), !idle || !self.message.is_empty());
+            if desired != self.preferred_height {
+                let window = ctx.screen_rect();
+                if window.width() >= 697.
+                    && (window.height() - self.preferred_height).abs() <= 1.
+                    && !ctx.input(|i| {
+                        i.viewport().maximized.unwrap_or(false)
+                            || i.viewport().fullscreen.unwrap_or(false)
+                    })
+                {
+                    ctx.send_viewport_cmd(ViewportCommand::InnerSize(vec2(
+                        window.width(),
+                        desired,
+                    )));
+                }
+                self.preferred_height = desired;
+            }
             rows.sort_by_key(|r| match text(&r["name"]) {
                 "gemini-5h" => 0,
                 "gemini-weekly" => 1,
@@ -604,6 +514,7 @@ impl Desk {
             };
             let motion = self.prefs["still"] != true;
             for pair in rows.chunks(cols) {
+                let cols = pair.len();
                 ui.horizontal(|ui| {
                     let width = (ui.available_width()
                         - ui.spacing().item_spacing.x * (cols - 1) as f32)
@@ -618,14 +529,9 @@ impl Desk {
                 ctx.request_repaint_after(Duration::from_millis(50))
             }
             ui.add_space(6.);
-            if self.active != Some(self.selected)
-                && !ac.email.is_empty()
-                && ui
-                    .add_enabled(idle, Button::new(t("切换到此账号", "Use this account")))
-                    .clicked()
-            {
-                self.start("switch", &ctx)
-            }
+        }
+        if idle && self.message.is_empty() {
+            return;
         }
         ui.horizontal_wrapped(|ui| {
             if !idle {
@@ -672,11 +578,20 @@ impl eframe::App for Desk {
             ctx.send_viewport_cmd(ViewportCommand::CancelClose);
             ctx.send_viewport_cmd(ViewportCommand::Minimized(true));
         }
+        #[cfg(target_os = "macos")]
+        classic::caption(ctx, self.zh());
         CentralPanel::default()
             .frame(
                 Frame::NONE
-                    .fill(Color32::from_rgb(248, 250, 254))
-                    .inner_margin(22),
+                    .fill(classic::CANVAS)
+                    .inner_margin(Margin::symmetric(
+                        if ctx.screen_rect().width() < 690. {
+                            16
+                        } else {
+                            32
+                        },
+                        0,
+                    )),
             )
             .show(ctx, |ui| {
                 ScrollArea::vertical().show(ui, |ui| self.screen(ui));
@@ -687,8 +602,18 @@ pub fn show(store: Store) -> eframe::Result {
     let i = bitmap(APP);
     let (width, height) = i.dimensions();
     let viewport = ViewportBuilder::default()
-        .with_inner_size([800., 550.])
-        .with_min_inner_size([385., 360.])
+        .with_inner_size([
+            720.,
+            if cfg!(target_os = "macos") {
+                450.
+            } else {
+                418.
+            },
+        ])
+        .with_fullsize_content_view(true)
+        .with_titlebar_shown(false)
+        .with_title_shown(false)
+        .with_min_inner_size([385., 280.])
         .with_icon(IconData {
             rgba: i.into_raw(),
             width,
@@ -748,15 +673,25 @@ pub fn show(store: Store) -> eframe::Result {
                     texture(ctx, include_bytes!("assets/gemini-color.png"), "gemini"),
                     texture(ctx, include_bytes!("assets/claude-color.png"), "claude"),
                     texture(ctx, include_bytes!("assets/openai.png"), "openai"),
+                    texture(ctx, include_bytes!("assets/google-g.png"), "google"),
                 ],
                 quitting: false,
                 busy: None,
                 message: String::new(),
+                preferred_height: classic::page_height(4, false),
                 tray: None,
                 #[cfg(target_os = "linux")]
                 events: None,
             };
             desk.reload();
+            ctx.send_viewport_cmd(ViewportCommand::Title(
+                l(
+                    desk.zh(),
+                    "Antigravity 账号助手",
+                    "Antigravity Account Assistant",
+                )
+                .into(),
+            ));
             Ok(Box::new(desk))
         }),
     )

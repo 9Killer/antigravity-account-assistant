@@ -32,7 +32,7 @@ Install Antigravity CLI with `agy login --status` and `agy usage --json` on PATH
 1. **Connect and refresh.** Try Refresh with an existing CLI login. Add account opens browser sign-in for another profile. Only reported limits appear. A failed refresh keeps the last data for the same account. Right-click an account to add a local plan note.
 2. **Preview and switch.** Select a chip to preview cached quota and choose Use this account to confirm. Tray selections switch immediately. Existing terminals keep their account.
 3. **Resume work.** Switching copies the most recent indexed local conversation to the target profile without replacing an existing copy. Only switch between accounts allowed to share code and conversation content. Run `agydesk terminal -c` from the original project. On Mac use the command below or your existing terminal integration.
-4. **Backups and display.** Exiting an interactive session started through the assistant snapshots changed databases and retains three copies per conversation. Open Backups to see them. Settings includes language and reduced motion.
+4. **Backups and display.** Exiting an interactive session started through the assistant snapshots changed databases and retains three copies per conversation. Open Backups to see them. Click the app icon in the upper left for language and reduced motion settings.
 
 ```sh
 "/Applications/Antigravity 账号助手.app/Contents/MacOS/AgyDesk" terminal -c
