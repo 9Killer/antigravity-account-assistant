@@ -2,11 +2,11 @@ use super::*;
 #[cfg(all(target_os = "macos", not(feature = "portable-preview")))]
 use eframe::egui;
 pub(super) const CANVAS: Color32 = rgb(0xfafbfd);
-const EDGE: Color32 = rgb(0xdde1ea);
-const fn rgb(n: u32) -> Color32 {
+pub(super) const EDGE: Color32 = rgb(0xdde1ea);
+pub(super) const fn rgb(n: u32) -> Color32 {
     Color32::from_rgb((n >> 16) as u8, (n >> 8) as u8, n as u8)
 }
-fn box_at(origin: Pos2, x: f32, y: f32, w: f32, h: f32) -> Rect {
+pub(super) fn box_at(origin: Pos2, x: f32, y: f32, w: f32, h: f32) -> Rect {
     Rect::from_min_size(origin + vec2(x, y), vec2(w, h))
 }
 fn icon(p: &Painter, tex: &TextureHandle, r: Rect, alpha: u8) {
@@ -60,7 +60,7 @@ fn face(size: f32, bold: bool) -> FontId {
     let _ = bold;
     FontId::proportional(size)
 }
-fn width(p: &Painter, s: &str, size: f32, bold: bool) -> f32 {
+pub(super) fn width(p: &Painter, s: &str, size: f32, bold: bool) -> f32 {
     if s.is_empty() {
         return 0.;
     }
@@ -73,7 +73,15 @@ fn width(p: &Painter, s: &str, size: f32, bold: bool) -> f32 {
         .x
         .ceil()
 }
-fn line(p: &Painter, r: Rect, s: &str, size: f32, color: Color32, bold: bool, align: Align) {
+pub(super) fn line(
+    p: &Painter,
+    r: Rect,
+    s: &str,
+    size: f32,
+    color: Color32,
+    bold: bool,
+    align: Align,
+) {
     if s.is_empty() {
         return;
     }
@@ -124,7 +132,7 @@ fn hover(r: &Response, enabled: bool, motion: bool) -> f32 {
         target as u8 as f32
     }
 }
-fn symbol(p: &Painter, center: Pos2, name: &str, size: f32, color: Color32, angle: f32) {
+pub(super) fn symbol(p: &Painter, center: Pos2, name: &str, size: f32, color: Color32, angle: f32) {
     #[cfg(all(target_os = "macos", not(feature = "portable-preview")))]
     if let Some((tex, v)) = mask(p, name, size, false, false, true) {
         let mut mesh = Mesh::with_texture(tex.id());
@@ -137,7 +145,37 @@ fn symbol(p: &Painter, center: Pos2, name: &str, size: f32, color: Color32, angl
         p.add(Shape::mesh(mesh));
         return;
     }
-    if name == "archivebox.fill" {
+    if name == "chart.bar" {
+        for (dx, height) in [(-5., 6.), (0., 12.), (5., 9.)] {
+            p.rect_filled(
+                Rect::from_min_size(center + vec2(dx - 1.5, 6. - height), vec2(3., height)),
+                1,
+                color,
+            );
+        }
+    } else if name == "power" {
+        p.line(
+            (0..=30)
+                .map(|i| center + Vec2::angled(-0.95 + i as f32 * 0.168) * 5.5)
+                .collect(),
+            (1.5, color),
+        );
+        p.line_segment([center - vec2(0., 7.), center], (1.5, color));
+    } else if matches!(name, "arrow.up.right" | "arrow.right") {
+        let rot = emath::Rot2::from_angle(if name == "arrow.up.right" { -0.785 } else { 0. });
+        p.line_segment(
+            [center - rot * vec2(6., 0.), center + rot * vec2(6., 0.)],
+            (1.5, color),
+        );
+        p.line(
+            vec![
+                center + rot * vec2(1., -5.),
+                center + rot * vec2(6., 0.),
+                center + rot * vec2(1., 5.),
+            ],
+            (1.5, color),
+        );
+    } else if name == "archivebox.fill" {
         p.rect_filled(
             Rect::from_center_size(center + vec2(0., 2.), vec2(12., 9.)),
             1,
@@ -200,7 +238,7 @@ fn wave_offset(layer: usize, u: f32, t: f32, height: f32, f: f32) -> f32 {
     let amp = height * (f.min(1. - f) * 0.7).min(amplitude);
     amp * (std::f32::consts::TAU * (u / wavelength + t / period) + phase).sin()
 }
-fn water(p: &Painter, r: Rect, bg: Color32, accent: Color32, f: f32, motion: bool) {
+pub(super) fn water(p: &Painter, r: Rect, bg: Color32, accent: Color32, f: f32, motion: bool) {
     if f <= 0. {
         return;
     }

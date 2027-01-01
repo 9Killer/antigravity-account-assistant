@@ -57,11 +57,17 @@ If you already signed in through the CLI, try Refresh first. To add another acco
 
 ### Preview and switch
 
-Click an account to preview its cached quotas. Choose **Use this account** to switch. The green check marks the account for new sessions. Selecting an account in the menu bar or tray switches immediately. Running terminals keep their original account.
+Click an account to preview its cached quotas. Choose **Use this account** to switch. The green check marks the account for new sessions. Running terminals keep their original account.
 
 > The assistant reuses local agy settings and tries to copy the latest indexed project conversation into the destination profile on switch. Existing copies are preserved. Only switch between accounts allowed to share conversations and code.
 
 <p align="center"><img src="docs/assets/switch-en.gif" width="560" alt="Preview quotas and confirm the switch"></p>
+
+### Menu bar and system tray
+
+Click the tray icon to check cached quotas and reset countdowns. Select an account to preview it, then choose **Use account** to move the green check. Choose **Usage details** to inspect the previewed account in the main window. On some Linux desktops, choose **Accounts and quotas** from the tray menu.
+
+<p align="center"><img src="docs/assets/tray-en.gif" width="560" alt="Preview quotas and confirm the account switch in the tray panel"></p>
 
 ### Label a plan
 

@@ -1,4 +1,5 @@
 mod classic;
+mod quick;
 use classic::{card, chip};
 #[cfg(target_os = "macos")]
 mod native;
@@ -12,6 +13,15 @@ const INK: Color32 = Color32::from_rgb(29, 35, 48);
 const BLUE: Color32 = Color32::from_rgb(52, 75, 146);
 const MUTED: Color32 = Color32::from_rgb(89, 98, 118);
 const APP: &[u8] = include_bytes!("assets/app.png");
+fn tray_image() -> image::RgbaImage {
+    let mut i = bitmap(include_bytes!("assets/menu-mark.png"));
+    if !cfg!(target_os = "macos") {
+        for pixel in i.pixels_mut() {
+            pixel.0[..3].copy_from_slice(&[87, 139, 240]);
+        }
+    }
+    i
+}
 fn bitmap(b: &[u8]) -> image::RgbaImage {
     image::load_from_memory(b).unwrap().into_rgba8()
 }
@@ -181,6 +191,7 @@ impl Feedback {
     }
 }
 struct Desk {
+    panel: Option<quick::Panel>,
     feedback: Feedback,
     store: Store,
     accounts: Vec<Account>,
@@ -241,27 +252,7 @@ impl Desk {
         let zh = self.zh();
         let mut add = |id: &str, title: &str| items.push((id.to_owned(), title.to_owned()));
         add("open", l(zh, "打开账号助手", "Open AgyDesk"));
-        for ac in &self.accounts {
-            if !ac.email.is_empty() {
-                let marker = if Some(ac.a) == self.active {
-                    "✓ "
-                } else {
-                    "    "
-                };
-                let summary = ac.cache["rows"]
-                    .as_array()
-                    .into_iter()
-                    .flatten()
-                    .filter(|r| text(&r["name"]).starts_with("gemini-"))
-                    .map(|r| format!("{} {}", label(text(&r["name"]), zh), text(&r["remaining"])))
-                    .collect::<Vec<_>>()
-                    .join("   ");
-                add(
-                    &ac.a.to_string(),
-                    &format!("{marker}{}   {summary}", ac.email),
-                );
-            }
-        }
+        add("panel", l(zh, "账号与额度", "Accounts and quotas"));
         add("quit", l(zh, "退出", "Quit"));
 
         #[cfg(target_os = "linux")]
@@ -288,11 +279,18 @@ impl Desk {
             if let Some(tray) = &self.tray {
                 tray.set_menu(Some(Box::new(menu)))
             } else {
-                let i = bitmap(APP);
+                let i = tray_image();
                 let (w, h) = i.dimensions();
                 if let Ok(icon) = Icon::from_rgba(i.into_raw(), w, h) {
                     self.tray = TrayIconBuilder::new()
                         .with_icon(icon)
+                        .with_icon_as_template(cfg!(target_os = "macos"))
+                        .with_menu_on_left_click(false)
+                        .with_tooltip(l(
+                            zh,
+                            "Antigravity 账号助手",
+                            "Antigravity Account Assistant",
+                        ))
                         .with_menu(Box::new(menu))
                         .build()
                         .ok();
@@ -589,6 +587,9 @@ impl Desk {
     }
 }
 impl eframe::App for Desk {
+    fn clear_color(&self, _: &Visuals) -> [f32; 4] {
+        [0.; 4]
+    }
     fn update(&mut self, ctx: &Context, _: &mut eframe::Frame) {
         if self.feedback.poll() {
             self.reload()
@@ -637,20 +638,83 @@ impl eframe::App for Desk {
                 .map(|e| e.id.0);
             #[cfg(target_os = "linux")]
             let action = self.events.as_ref().and_then(|rx| rx.try_recv().ok());
-            if let Some(key) = action {
-                if key == "quit" {
-                    self.quitting = true;
-                    ctx.send_viewport_cmd(ViewportCommand::Close);
-                    return;
-                }
-                if let Ok(a) = key.parse::<Id>() {
-                    if self.busy.is_none() && !self.feedback.pending.contains_key(&a) {
-                        self.selected = a;
-                        self.start("switch", ctx)
+            let mut anchor = None;
+            #[cfg(not(target_os = "linux"))]
+            {
+                use tray_icon::{MouseButton, MouseButtonState, TrayIconEvent};
+                for event in TrayIconEvent::receiver().try_iter() {
+                    if let TrayIconEvent::Click {
+                        rect,
+                        button: MouseButton::Left,
+                        button_state: MouseButtonState::Up,
+                        ..
+                    } = event
+                    {
+                        let scale = ctx.pixels_per_point();
+                        anchor = Some(pos2(
+                            (rect.position.x as f32 + rect.size.width as f32 / 2.) / scale,
+                            (rect.position.y as f32 + rect.size.height as f32 / 2.) / scale,
+                        ));
                     }
                 }
-                ctx.send_viewport_cmd(ViewportCommand::Minimized(false));
-                ctx.send_viewport_cmd(ViewportCommand::Focus);
+            }
+            if let Some(key) = action {
+                match key.as_str() {
+                    "quit" => {
+                        self.quitting = true;
+                        ctx.send_viewport_cmd(ViewportCommand::Close);
+                        return;
+                    }
+                    "open" => {
+                        self.panel = None;
+                        ctx.send_viewport_cmd(ViewportCommand::Minimized(false));
+                        ctx.send_viewport_cmd(ViewportCommand::Focus);
+                    }
+                    _ => {
+                        let mut parts =
+                            key.split(':').skip(1).filter_map(|s| s.parse::<f32>().ok());
+                        let screen = ctx
+                            .input(|i| i.viewport().monitor_size)
+                            .unwrap_or(vec2(1440., 900.));
+                        anchor = Some(pos2(
+                            parts.next().unwrap_or(screen.x),
+                            parts.next().unwrap_or(20.),
+                        ));
+                    }
+                }
+            }
+            if let Some(point) = anchor {
+                if self.panel.take().is_none() {
+                    self.panel = Some(quick::Panel::new(
+                        self.active.unwrap_or(self.selected),
+                        point,
+                    ));
+                }
+            }
+            if let Some(mut panel) = self.panel.take() {
+                use quick::Action;
+                match panel.show(self, ctx) {
+                    Some(Action::Quit) => {
+                        self.quitting = true;
+                        ctx.send_viewport_cmd(ViewportCommand::Close);
+                        return;
+                    }
+                    Some(Action::Close) => {}
+                    Some(action @ (Action::Details | Action::Open)) => {
+                        if action == Action::Details {
+                            self.selected = panel.preview;
+                            self.message.clear();
+                        }
+                        ctx.send_viewport_cmd(ViewportCommand::Minimized(false));
+                        ctx.send_viewport_cmd(ViewportCommand::Focus);
+                    }
+                    Some(Action::Switch) => {
+                        self.selected = panel.preview;
+                        self.start("switch", ctx);
+                        self.panel = Some(panel);
+                    }
+                    None => self.panel = Some(panel),
+                }
             }
             ctx.request_repaint_after(Duration::from_millis(250));
         }
@@ -747,7 +811,7 @@ impl ksni::Tray for Indicator {
         "AgyDesk".into()
     }
     fn icon_pixmap(&self) -> Vec<ksni::Icon> {
-        let img = bitmap(APP);
+        let img = tray_image();
         let (w, h) = img.dimensions();
         let mut bytes = img.into_raw();
         for p in bytes.chunks_exact_mut(4) {
@@ -759,8 +823,8 @@ impl ksni::Tray for Indicator {
             data: bytes,
         }]
     }
-    fn activate(&mut self, _x: i32, _y: i32) {
-        let _ = self.tx.send("open".into());
+    fn activate(&mut self, x: i32, y: i32) {
+        let _ = self.tx.send(format!("panel:{x}:{y}"));
     }
     fn menu(&self) -> Vec<ksni::MenuItem<Self>> {
         self.items
@@ -875,6 +939,7 @@ fn dashboard(ctx: &Context, store: Store) -> anyhow::Result<Desk> {
         prefs = json!({"lang":"auto"})
     }
     let desk = Desk {
+        panel: None,
         store,
         accounts: vec![],
         selected,
