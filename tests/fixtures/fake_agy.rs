@@ -16,7 +16,15 @@ fn main() {
                 fs::read(home.join("empty-fixture.db")).unwrap(),
             )
             .unwrap();
+            // Coarse clocks can report the same timestamp for multiple writes.
+            fs::OpenOptions::new()
+                .write(true)
+                .open(path.join("11111111-1111-4111-8111-111111111111.db"))
+                .unwrap()
+                .set_modified(time::UNIX_EPOCH + time::Duration::from_secs(1_700_000_000))
+                .unwrap();
         }
+        "-c" if case == "unchanged" => {}
         "login" => {}
         "login --status" => match case.as_str() {
             "signed-out" => process::exit(1),

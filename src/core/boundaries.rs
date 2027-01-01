@@ -183,7 +183,9 @@ fn offline_cli_refresh_and_failures() -> Result<()> {
     for name in ["9.db", "10.db", "readme.txt", "manual.db"] {
         fs::write(folder.join(name), b"fixture")?;
     }
-    for _ in 0..5 {
+    for n in 1..=5 {
+        Connection::open(s.home(a).join("empty-fixture.db"))?
+            .execute("UPDATE sample SET n=?1", [n])?;
         assert_eq!(s.terminal(&["-c".into()])?, 0);
     }
     assert!(folder.join("manual.db").exists() && folder.join("readme.txt").exists());
@@ -193,12 +195,30 @@ fn offline_cli_refresh_and_failures() -> Result<()> {
         .filter(|f| f.file_name().to_string_lossy().len() > 10)
         .collect();
     assert_eq!(files.len(), 3);
-    for file in files {
+    let mut values = vec![];
+    for file in &files {
         let db = Connection::open(file.path())?;
-        assert_eq!(
-            db.query_row("SELECT n FROM sample", [], |r| r.get::<_, i32>(0))?,
-            7
-        );
+        values.push(db.query_row("SELECT n FROM sample", [], |r| r.get::<_, i32>(0))?);
     }
+    values.sort();
+    assert_eq!(values, [3, 4, 5]);
+    fs::write(&scenario, "unchanged")?;
+    assert_eq!(s.terminal(&["-c".into()])?, 0);
+    assert!(files.iter().all(|entry| entry.path().exists()));
+    Ok(())
+}
+
+#[test]
+fn wal_only_commits_change_the_stamp() -> Result<()> {
+    let (dir, _) = sandbox();
+    let path = dir.path().join("sample.db");
+    let db = Connection::open(&path)?;
+    db.execute_batch(
+        "PRAGMA journal_mode=WAL;PRAGMA wal_autocheckpoint=0;CREATE TABLE sample(n);",
+    )?;
+    let before = database_stamp(&path)?;
+    db.execute_batch("INSERT INTO sample VALUES(1)")?;
+    let after = database_stamp(&path)?;
+    assert!(before.0 == after.0 && before.1 != after.1);
     Ok(())
 }

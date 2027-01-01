@@ -348,59 +348,102 @@ impl Store {
         let a = self
             .active()
             .context("Select an account in AgyDesk first")?;
-        let start = std::time::SystemTime::now();
+        let interactive = args.is_empty()
+            || matches!(
+                args[0].to_str(),
+                Some("-c" | "--continue" | "-r" | "--resume" | "--conversation")
+            );
+        let dir = self.home(a).join(CLI).join("conversations");
+        let mut before = std::collections::HashMap::new();
+        if interactive && !dir.is_symlink() {
+            for entry in fs::read_dir(&dir).into_iter().flatten().flatten() {
+                let path = entry.path();
+                if valid_db(&path) {
+                    if let Ok(stamp) = database_stamp(&path) {
+                        before.insert(path, stamp);
+                    }
+                }
+            }
+        }
         let code = self
             .command(a, false)?
             .args(args)
             .status()?
             .code()
             .unwrap_or(1);
-        if args.is_empty()
-            || matches!(
-                args[0].to_str(),
-                Some("-c" | "--continue" | "-r" | "--resume" | "--conversation")
-            )
-        {
-            let dir = self.home(a).join(CLI).join("conversations");
-            if !dir.is_symlink() {
-                for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
-                    let db = entry.path();
-                    if !valid_db(&db) || entry.metadata()?.modified()? < start {
-                        continue;
-                    }
-                    let folder = self
-                        .root
-                        .join("backups")
-                        .join(a.to_string())
-                        .join(db.file_stem().unwrap());
-                    let file = folder.join(format!(
-                        "{}.db",
-                        chrono::Utc::now().timestamp_nanos_opt().unwrap_or_default()
-                    ));
-                    snapshot(&db, &file)?;
-                    let mut files: Vec<_> = fs::read_dir(folder)?
-                        .flatten()
-                        .filter_map(|entry| {
-                            if !entry.file_type().ok()?.is_file() {
-                                return None;
-                            }
-                            let path = entry.path();
-                            if path.extension()? != "db" {
-                                return None;
-                            }
-                            let stamp = path.file_stem()?.to_str()?.parse::<u64>().ok()?;
-                            Some((stamp, path))
-                        })
-                        .collect();
-                    files.sort_unstable();
-                    for (_, path) in files.iter().rev().skip(3) {
-                        fs::remove_file(path)?
-                    }
+        if interactive && !dir.is_symlink() {
+            for entry in fs::read_dir(&dir).into_iter().flatten().flatten() {
+                let db = entry.path();
+                if !valid_db(&db)
+                    || before
+                        .get(&db)
+                        .is_some_and(|old| database_stamp(&db).is_ok_and(|now| now == *old))
+                {
+                    continue;
+                }
+                let folder = self
+                    .root
+                    .join("backups")
+                    .join(a.to_string())
+                    .join(db.file_stem().unwrap());
+                let file = folder.join(format!(
+                    "{}.db",
+                    chrono::Utc::now().timestamp_nanos_opt().unwrap_or_default()
+                ));
+                snapshot(&db, &file)?;
+                let mut files: Vec<_> = fs::read_dir(folder)?
+                    .flatten()
+                    .filter_map(|entry| {
+                        if !entry.file_type().ok()?.is_file() {
+                            return None;
+                        }
+                        let path = entry.path();
+                        if path.extension()? != "db" {
+                            return None;
+                        }
+                        let stamp = path.file_stem()?.to_str()?.parse::<u64>().ok()?;
+                        Some((stamp, path))
+                    })
+                    .collect();
+                files.sort_unstable();
+                for (_, path) in files.iter().rev().skip(3) {
+                    fs::remove_file(path)?
                 }
             }
         }
         Ok(code)
     }
+}
+// Compare the two states directly. Filesystem timestamps can be coarser
+// than the process clock. The SQLite header includes its change counter,
+// and WAL mode may commit without touching the main database at all.
+#[derive(PartialEq)]
+struct FileStamp {
+    modified: std::time::SystemTime,
+    size: u64,
+    header: [u8; 32],
+}
+fn file_stamp(path: &Path) -> std::io::Result<FileStamp> {
+    use std::io::Read;
+    let meta = path.symlink_metadata()?;
+    if !meta.is_file() {
+        return Err(std::io::ErrorKind::InvalidInput.into());
+    }
+    let mut header = [0; 32];
+    fs::File::open(path)?.read_exact(&mut header[..meta.len().min(32) as usize])?;
+    Ok(FileStamp {
+        modified: meta.modified()?,
+        size: meta.len(),
+        header,
+    })
+}
+fn database_stamp(path: &Path) -> std::io::Result<(FileStamp, Option<FileStamp>)> {
+    let wal = match file_stamp(&path.with_extension("db-wal")) {
+        Ok(stamp) => Some(stamp),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => None,
+        Err(err) => return Err(err),
+    };
+    Ok((file_stamp(path)?, wal))
 }
 fn valid_db(p: &Path) -> bool {
     p.extension().is_some_and(|x| x == "db")
