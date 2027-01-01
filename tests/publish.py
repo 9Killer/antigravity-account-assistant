@@ -14,14 +14,14 @@ import publish as ci
 
 class Publication(unittest.TestCase):
     def setUp(self):
-        self.tags = {"v1.0": "old"}
-        self.releases = [dict(name="v1.0", tag_name="v1.0", draft=False, prerelease=False)]
-        self.info = dict(CFBundleShortVersionString="1.1", CFBundleVersion="4")
+        self.tags = {"v1.0.0": "old"}
+        self.releases = [dict(name="v1.0.0", tag_name="v1.0.0", draft=False, prerelease=False)]
+        self.info = dict(CFBundleShortVersionString="1.1.0", CFBundleVersion="4")
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.notes = Path(tmp.name) / "v1.1.md"
+        self.notes = Path(tmp.name) / "v1.1.0.md"
         self.notes.write_text("## 中文\n\n- 修复按钮文字截断。\n\n## English\n\n- Fix clipped button labels.")
-        self.files = [Path(tmp.name) / (f"AgyDesk-1.1-{platform}.zip" + ext) for platform in ("arm64","windows-x86_64","linux-x86_64") for ext in ("", ".sha256")]
+        self.files = [Path(tmp.name) / (f"AgyDesk-1.1.0-{platform}.zip" + ext) for platform in ("arm64","windows-x86_64","linux-x86_64") for ext in ("", ".sha256")]
         for f in self.files:
             f.write_bytes(f.name.encode())
         self.interrupt = False
@@ -47,8 +47,8 @@ class Publication(unittest.TestCase):
         if args == ("git", "rev-parse", "HEAD"):
             return "new"
         if args == ("git", "show", "old:src/Info.plist"):
-            return plistlib.dumps(dict(CFBundleShortVersionString="1.0", CFBundleVersion="3")).decode()
-        self.assertEqual(args[:4], ("gh", "release", "upload", "v1.1"))
+            return plistlib.dumps(dict(CFBundleShortVersionString="1.0.0", CFBundleVersion="3")).decode()
+        self.assertEqual(args[:4], ("gh", "release", "upload", "v1.1.0"))
         self.assertTrue(self.releases[-1]["draft"])
         self.uploads += 1
         if self.interrupt:
@@ -69,24 +69,31 @@ class Publication(unittest.TestCase):
             self.assertEqual(path, "releases/42")
             if data:
                 self.assertEqual(data, dict(method="PATCH", draft=False))
-                self.tags["v1.1"] = "new"
+                self.tags["v1.1.0"] = "new"
                 self.releases[-1]["draft"] = False
         return self.releases[-1]
+
+    def test_first_version(self):
+        self.assertIsNone(ci.plan({}, [], "v1.0.0", "new"))
+        with self.assertRaises(ValueError):
+            ci.plan({}, [], "v1.1.0", "new")
+        with self.assertRaises(ValueError):
+            ci.plan({}, self.releases, "v1.0.0", "new")
 
     def test_publish_once(self):
         ci.publish(self.info, self.files)
         ci.publish(self.info, self.files)
-        self.assertEqual(self.tags, {"v1.0": "old", "v1.1": "new"})
+        self.assertEqual(self.tags, {"v1.0.0": "old", "v1.1.0": "new"})
         self.assertEqual((self.created, self.uploads), (1, 1))
 
         body = self.releases[-1]["body"]
         self.assertEqual(body.count("img.shields.io/"), 6)
         self.assertIn("/new/docs/assets/banner.png", body)
-        self.assertIn("/blob/v1.1/LICENSE", body)
-        self.assertIn("/tree/v1.1", body)
-        self.assertNotIn("v1.0", body)
+        self.assertIn("/blob/v1.1.0/LICENSE", body)
+        self.assertIn("/tree/v1.1.0", body)
+        self.assertNotIn("v1.0.0", body)
         for f in self.files:
-            self.assertIn("/releases/download/v1.1/" + f.name + '"', body)
+            self.assertIn("/releases/download/v1.1.0/" + f.name + '"', body)
         self.assertTrue(body.endswith(self.notes.read_text().replace("## 中文", "## 简体中文")))
 
     def test_require_bilingual_changes_before_creating_draft(self):
@@ -104,7 +111,7 @@ class Publication(unittest.TestCase):
         self.interrupt = True
         with self.assertRaises(RuntimeError):
             ci.publish(self.info, self.files)
-        self.assertNotIn("v1.1", self.tags)
+        self.assertNotIn("v1.1.0", self.tags)
         self.interrupt = False
         self.releases[-1]["body"] = self.releases[-1]["body"].replace("\n", "\r\n")
         ci.publish(self.info, self.files)
@@ -115,17 +122,17 @@ class Publication(unittest.TestCase):
         self.corrupt = True
         with self.assertRaises(ValueError):
             ci.publish(self.info, self.files)
-        self.assertNotIn("v1.1", self.tags)
+        self.assertNotIn("v1.1.0", self.tags)
         self.releases[-1]["target_commitish"] = "other"
         with self.assertRaises(ValueError):
             ci.publish(self.info, self.files)
         self.assertEqual(self.uploads, 1)
 
     def test_reject_skips_and_unpaired_tags(self):
-        for tag in ("v1.2", "v1.1-build.1"):
+        for tag in ("v1.2.0", "v1.1.0-build.1"):
             with self.assertRaises(ValueError):
                 ci.plan(self.tags, self.releases, tag, "new")
-        self.tags["v1.1"] = "other"
+        self.tags["v1.1.0"] = "other"
         with self.assertRaises(ValueError):
             ci.publish(self.info, self.files)
         self.assertEqual(self.created, 0)

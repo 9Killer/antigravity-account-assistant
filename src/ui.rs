@@ -708,64 +708,7 @@ pub fn show(store: Store) -> eframe::Result {
         },
         Box::new(move |cc| {
             let ctx = &cc.egui_ctx;
-            fonts(ctx);
-            ctx.set_visuals(Visuals::light());
-            ctx.style_mut(|s| {
-                s.visuals.override_text_color = Some(INK);
-                s.spacing.button_padding = vec2(13., 9.);
-                s.spacing.item_spacing = vec2(10., 10.);
-                s.visuals.widgets.inactive.bg_fill = Color32::WHITE;
-                s.visuals.widgets.inactive.weak_bg_fill = Color32::WHITE;
-                for w in [
-                    &mut s.visuals.widgets.inactive,
-                    &mut s.visuals.widgets.hovered,
-                    &mut s.visuals.widgets.active,
-                ] {
-                    w.corner_radius = 10.into();
-                }
-                s.text_styles
-                    .insert(TextStyle::Button, FontId::proportional(15.));
-                s.text_styles
-                    .insert(TextStyle::Body, FontId::proportional(15.));
-            });
-            let selected = match store.active().or_else(|| store.accounts().first().copied()) {
-                Some(a) => a,
-                None => {
-                    let a = store.add()?;
-                    let native = store.root.join("keychain-account.json");
-                    if !native.exists() {
-                        save(native, &json!(a.to_string()))?
-                    }
-                    a
-                }
-            };
-            let mut prefs = read(store.root.join("desktop.json"));
-            if !prefs.is_object() {
-                prefs = json!({"lang":"auto"})
-            }
-            let mut desk = Desk {
-                store,
-                accounts: vec![],
-                selected,
-                active: None,
-                prefs,
-                icons: vec![
-                    texture(ctx, APP, "app"),
-                    texture(ctx, include_bytes!("assets/gemini-color.png"), "gemini"),
-                    texture(ctx, include_bytes!("assets/claude-color.png"), "claude"),
-                    texture(ctx, include_bytes!("assets/openai.png"), "openai"),
-                    texture(ctx, include_bytes!("assets/google-g.png"), "google"),
-                ],
-                quitting: false,
-                busy: None,
-                feedback: Feedback::default(),
-                message: String::new(),
-                next_cache_check: 2.,
-                preferred_height: classic::page_height(4, false),
-                tray: None,
-                #[cfg(target_os = "linux")]
-                events: None,
-            };
+            let mut desk = dashboard(ctx, store)?;
             desk.reload();
             ctx.send_viewport_cmd(ViewportCommand::Title(
                 l(
@@ -893,4 +836,98 @@ fn refresh_results_stay_with_their_account() {
     assert!(state.pending.is_empty());
     assert!(!state.errors.contains_key(&a));
     assert!(state.errors.contains_key(&b));
+}
+
+fn dashboard(ctx: &Context, store: Store) -> anyhow::Result<Desk> {
+    fonts(ctx);
+    ctx.set_visuals(Visuals::light());
+    ctx.style_mut(|s| {
+        s.visuals.override_text_color = Some(INK);
+        s.spacing.button_padding = vec2(13., 9.);
+        s.spacing.item_spacing = vec2(10., 10.);
+        s.visuals.widgets.inactive.bg_fill = Color32::WHITE;
+        s.visuals.widgets.inactive.weak_bg_fill = Color32::WHITE;
+        for w in [
+            &mut s.visuals.widgets.inactive,
+            &mut s.visuals.widgets.hovered,
+            &mut s.visuals.widgets.active,
+        ] {
+            w.corner_radius = 10.into();
+        }
+        s.text_styles
+            .insert(TextStyle::Button, FontId::proportional(15.));
+        s.text_styles
+            .insert(TextStyle::Body, FontId::proportional(15.));
+    });
+    let selected = match store.active().or_else(|| store.accounts().first().copied()) {
+        Some(a) => a,
+        None => {
+            let a = store.add()?;
+            let native = store.root.join("keychain-account.json");
+            if !native.exists() {
+                save(native, &json!(a.to_string()))?
+            }
+            a
+        }
+    };
+    let mut prefs = read(store.root.join("desktop.json"));
+    if !prefs.is_object() {
+        prefs = json!({"lang":"auto"})
+    }
+    let desk = Desk {
+        store,
+        accounts: vec![],
+        selected,
+        active: None,
+        prefs,
+        icons: vec![
+            texture(ctx, APP, "app"),
+            texture(ctx, include_bytes!("assets/gemini-color.png"), "gemini"),
+            texture(ctx, include_bytes!("assets/claude-color.png"), "claude"),
+            texture(ctx, include_bytes!("assets/openai.png"), "openai"),
+            texture(ctx, include_bytes!("assets/google-g.png"), "google"),
+        ],
+        quitting: false,
+        busy: None,
+        feedback: Feedback::default(),
+        message: String::new(),
+        next_cache_check: 2.,
+        preferred_height: classic::page_height(4, false),
+        tray: None,
+        #[cfg(target_os = "linux")]
+        events: None,
+    };
+    Ok(desk)
+}
+
+#[test]
+fn render_bilingual_dashboard_offline() -> anyhow::Result<()> {
+    let temp = tempfile::tempdir()?;
+    let store = Store {
+        root: temp.path().join("app"),
+        user: temp.path().join("home"),
+    };
+    let ctx = Context::default();
+    let mut desk = dashboard(&ctx, store)?;
+    desk.accounts.push(Account{a:desk.selected,email:"alex@example.com".into(),
+ cache:json!({"plan":"Pro","rows":[{"name":"gemini-5h","remaining":"94%"},{"name":"gemini-weekly","remaining":"0%"}]})});
+    desk.active = Some(desk.selected);
+    for (lang, width) in [("en", 720.), ("zh", 720.), ("en", 390.), ("zh", 390.)] {
+        desk.prefs["lang"] = json!(lang);
+        assert_eq!(desk.zh(), lang == "zh");
+        let output = ctx.run(
+            RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(width, 800.))),
+                ..Default::default()
+            },
+            |ctx| {
+                CentralPanel::default().show(ctx, |ui| desk.screen(ui));
+            },
+        );
+        assert!(output.shapes.len() > 15);
+        assert!(!ctx
+            .tessellate(output.shapes, output.pixels_per_point)
+            .is_empty());
+    }
+    Ok(())
 }

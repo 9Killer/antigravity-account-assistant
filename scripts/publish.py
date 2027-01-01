@@ -107,6 +107,12 @@ def plan(tags, releases, tag, sha):
         check_pairs(tags, releases, tag)
         require(not drafts, "Unexpected draft for published version")
         return "skip"
+    if not tags:
+        require(tag == "v1.0.0" and releases == drafts, "Expected a clean initial release")
+        if drafts:
+            require(drafts[0]["target_commitish"] == sha and drafts[0]["name"] == tag
+                    and not drafts[0]["prerelease"], "Conflicting initial draft")
+        return None
     latest = max(tags, key=lambda t: tuple(map(int, t[1:].split("."))))
     check_pairs(tags, releases, latest)
     require(tag == "v" + next_version(latest[1:]), "Expected the next sequential version")
@@ -158,9 +164,10 @@ def publish(info, files):
     if before and set(before) != {"0"}:
         old = plistlib.loads(command("git", "show", before + ":src/Info.plist").encode())
         require(old["CFBundleShortVersionString"] != tag[1:], "No version bump. Retry the original run.")
-    prev_info = plistlib.loads(command("git", "show", tags[previous] + ":src/Info.plist").encode())
-    require(int(info["CFBundleVersion"]) == int(prev_info["CFBundleVersion"]) + 1,
-            "Increment the internal build number once")
+    if previous:
+        prev_info = plistlib.loads(command("git", "show", tags[previous] + ":src/Info.plist").encode())
+        require(int(info["CFBundleVersion"]) == int(prev_info["CFBundleVersion"]) + 1,
+                "Increment the internal build number once")
     body = notes(tag, sha, files[0].name)
     draft = next((r for r in releases if r["draft"] and r["tag_name"] == tag), None)
     if not draft:

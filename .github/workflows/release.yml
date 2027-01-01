@@ -49,11 +49,15 @@ jobs:
           pattern: agydesk-*
           path: build
           merge-multiple: true
+      - id: version
+        run: echo "number=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' src/Info.plist)" >> "$GITHUB_OUTPUT"
       - name: Verify three ZIPs, six files and the Mac signature
         run: |
           set -euo pipefail
           /usr/bin/python3 -B scripts/publish.py --verify-only
       - name: Check existing releases and publish only a new version
+        # The initial three-part release requires review of all packages before publication.
+        if: github.event_name == 'workflow_dispatch' || steps.version.outputs.number != '1.0.0'
         env:
           GH_TOKEN: ${{ github.token }}
           BEFORE_SHA: ${{ github.event.before }}

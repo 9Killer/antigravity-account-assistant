@@ -13,18 +13,18 @@ PLIST = ROOT / "src/Info.plist"
 
 
 def next_version(version):
-    match = re.fullmatch(r"([0-9]+)\.([0-9])", version)
+    match = re.fullmatch(r"(0|[1-9][0-9]*)\.([0-9])\.(0|[1-9][0-9]*)", version)
     if not match:
-        raise ValueError("Expected a major number and a single minor digit")
-    major, minor = map(int, match.groups())
+        raise ValueError("Expected X.Y.Z with a single minor digit")
+    major, minor, _ = map(int, match.groups())
     carry, digit = divmod(minor + 1, 10)
-    return f"{major + carry}.{digit}"
+    return f"{major + carry}.{digit}.0"
 
 
 def validate_tags(tags):
-    invalid = sorted(tag for tag in tags if not re.fullmatch(r"v(0|[1-9][0-9]*)\.[0-9]", tag))
+    invalid = sorted(tag for tag in tags if not re.fullmatch(r"v(0|[1-9][0-9]*)\.[0-9]\.(0|[1-9][0-9]*)", tag))
     if invalid:
-        raise ValueError("Only vX.Y tags are allowed. Review: " + ", ".join(invalid))
+        raise ValueError("Only vX.Y.Z tags are allowed. Review: " + ", ".join(invalid))
 
 
 def check_pairs(tags, releases, expected):
@@ -59,6 +59,8 @@ def public_releases():
 def prepare(tags, info):
     validate_tags(tags)
     versions = [tag[1:] for tag in tags]
+    if not versions and info["CFBundleShortVersionString"] == "1.0.0":
+        return info
     if not versions:
         raise ValueError("Fetch release tags with git fetch --tags first")
     latest = max(versions, key=lambda v: tuple(map(int, v.split("."))))
@@ -74,7 +76,7 @@ def prepare(tags, info):
 
 def rust_version(content, version):
     pattern = rb'(?m)(^name *= *"agydesk"\r?\nversion *= *")[0-9]+\.[0-9]+\.[0-9]+(")'
-    new, count = re.subn(pattern, lambda m: m[1] + version.encode() + b".0" + m[2], content)
+    new, count = re.subn(pattern, lambda m: m[1] + version.encode() + m[2], content)
     if count != 1:
         raise ValueError("Expected exactly one agydesk package")
     return new

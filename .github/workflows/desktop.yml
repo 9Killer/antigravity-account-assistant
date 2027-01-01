@@ -34,7 +34,10 @@ jobs:
         run: python scripts/portable.py ${{ matrix.platform }} target/release/${{ matrix.bin }}
       - if: runner.os == 'macOS'
         run: ./scripts/package.sh
-      - run: ./target/release/${{ matrix.bin }} --version
+      - name: Launch the executable from the verified ZIP
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == "Windows" ]]; then python tests/package_smoke.py; else python3 tests/package_smoke.py; fi
       - uses: actions/upload-artifact@v4
         with:
           name: agydesk-${{ matrix.platform }}
