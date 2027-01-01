@@ -35,3 +35,10 @@ reject(check_pairs, ["v1.9"], [release], "v2.0")
 for changes in (dict(draft=True), dict(prerelease=True), dict(name="Build 12")):
     reject(check_pairs, ["v1.9"], [dict(release, **changes)], "v1.9")
 print("PASS: version rollover, repeat packaging, tag policy and Release pairing")
+
+from release import rust_version, ROOT
+for f in ("Cargo.toml", "Cargo.lock"):
+    data = (ROOT / f).read_bytes()
+    new = rust_version(data, "2.0")
+    assert rust_version(new, "2.0") == new
+    assert b'"2.0.0"' in new

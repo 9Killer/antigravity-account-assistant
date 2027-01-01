@@ -1,3 +1,30 @@
+# Rust desktop development
+
+[简体中文](development.zh-CN.md) · [Home](../README.en.md)
+
+Use stable Rust, Cargo and a native C compiler. Use MSVC on Windows, Xcode Command Line Tools on Mac or build tools, pkg-config and OpenGL on Linux. The installed agy must support structured usage output.
+
+- `src/main.rs` dispatches the GUI, `refresh` and `terminal`.
+- `src/core.rs` handles profiles, CLI child processes, config links, SQLite snapshots and caching. Switching copies the latest indexed local conversation across profiles. Test in temporary directories.
+- `src/ui.rs` implements the bilingual desktop, cards and tray. The main window works without a Linux StatusNotifier host.
+- `scripts/engine.py` forwards legacy Mac shell calls. The previous Swift and Python implementations remain as regression references outside the app.
+
+```sh
+cargo fmt --check
+cargo test --locked
+cargo build --release --locked
+cargo run --locked
+```
+
+| OS | Package |
+| --- | --- |
+| macOS | `./scripts/package.sh` |
+| Windows | `python scripts/portable.py windows target/release/agydesk.exe` |
+| Linux | `python3 scripts/portable.py linux target/release/agydesk` |
+
+<details>
+<summary>Legacy development notes</summary>
+
 # Developer guide
 
 [简体中文](development.zh-CN.md) · [Project overview](../README.en.md)
@@ -80,3 +107,5 @@ Documentation edits alone do not publish. Release tooling changes trigger valida
 Run `./scripts/package.sh` to rebuild the current version. On Apple silicon, use `/usr/bin/python3 -B scripts/publish.py --verify-only` to inspect the archive and checksum in `build/` without uploading. Run `/usr/bin/python3 -B tests/release_version.py` and `/usr/bin/python3 -B tests/publish.py` to test rollover, publication and retries. Both READMEs point to the latest GitHub Release for downloads.
 
 Keep runtime data outside the release tree. In particular, exclude profile OAuth files, cached email addresses, conversation databases and backups, user preferences, shell configuration and logs. Bug reports should include the version, architecture, reproduction steps and a redacted error. The public build includes the brand icons shown in the demos and invokes its helpers directly without a developer-specific shell proxy function.
+
+</details>

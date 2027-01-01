@@ -1,0 +1,36 @@
+name: Rust desktop
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: windows
+            bin: agydesk.exe
+          - os: ubuntu-24.04
+            platform: linux
+            bin: agydesk
+          - os: macos-15
+            platform: macos
+            bin: agydesk
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - run: cargo test --locked
+      - run: cargo build --release --locked
+      - run: ./target/release/${{ matrix.bin }} --version
+      - if: runner.os != 'macOS'
+        run: python scripts/portable.py ${{ matrix.platform }} target/release/${{ matrix.bin }}
+      - if: runner.os == 'macOS'
+        run: ./scripts/package.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: agydesk-${{ matrix.platform }}
+          path: build/*.zip*
+          if-no-files-found: error

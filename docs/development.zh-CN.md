@@ -1,3 +1,30 @@
+# Rust 桌面版开发指南
+
+[English](development.en.md) · [项目首页](../README.md)
+
+使用稳定版 Rust、Cargo 和本机 C 编译器。Windows 建议使用 MSVC，macOS 安装 Xcode Command Line Tools，Linux 安装构建工具、pkg-config 和桌面 OpenGL 环境。运行时需要支持结构化用量输出的 agy。
+
+- `src/main.rs` 分派图形窗口、`refresh` 与 `terminal`。
+- `src/core.rs` 管理本机账号、CLI 子进程、配置链接、SQLite 快照和缓存。切换会在账号间复制最近的本地会话。请用临时目录测试。
+- `src/ui.rs` 管理双语界面、额度卡片与托盘。Linux 依赖 StatusNotifier，缺失时仍可使用主窗口。
+- `scripts/engine.py` 仅兼容旧版 Mac 终端入口。旧 Swift 和 Python 实现只供回归对照，不打入新版。
+
+```sh
+cargo fmt --check
+cargo test --locked
+cargo build --release --locked
+cargo run --locked
+```
+
+| OS | Package |
+| --- | --- |
+| macOS | `./scripts/package.sh` |
+| Windows | `python scripts/portable.py windows target/release/agydesk.exe` |
+| Linux | `python3 scripts/portable.py linux target/release/agydesk` |
+
+<details>
+<summary>旧版开发记录</summary>
+
 # 开发指南
 
 [English](development.en.md) · [项目首页](../README.md)
@@ -80,3 +107,5 @@ open "build/Antigravity 账号助手.app"
 运行 `./scripts/package.sh` 可按当前版本重新打包。Apple 芯片 Mac 可运行 `/usr/bin/python3 -B scripts/publish.py --verify-only` 检查 `build/` 中的压缩包和校验文件，整个过程不会上传。使用 `/usr/bin/python3 -B tests/release_version.py` 和 `/usr/bin/python3 -B tests/publish.py` 测试版本进位、发布和重试。公开下载以对应的 GitHub Release 附件为准，两个 README 都指向最新发布页。
 
 所有运行数据都应留在发布树之外。特别注意独立档案里的 OAuth 文件、包含邮箱的身份缓存、可能包含完整对话的数据库及备份、用户偏好、shell 配置和日志。报告问题时请提供版本、架构、操作步骤和脱敏错误信息。公开包包含演示中的品牌图标，并直接调用 Python 和 CLI，不读取开发机私有的代理函数。
+
+</details>

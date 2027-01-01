@@ -45,7 +45,7 @@ def verify_package(info):
     checksum = archive.with_suffix(".zip.sha256")
     digest = hashlib.sha256(archive.read_bytes()).hexdigest()
     require(checksum.read_text() == f"{digest}  {archive.name}\n", "Invalid SHA-256 file")
-    resources = ("engine.py probe.py login_bridge.py statusline.py ui_language.py "
+    resources = ("engine.py "
                  "Agy.icns menu-mark.svg google-g.png gemini-color.png claude-color.png "
                  "openai.png LICENSE.txt THIRD_PARTY_NOTICES.md en.lproj/InfoPlist.strings "
                  "zh-Hans.lproj/InfoPlist.strings").split()

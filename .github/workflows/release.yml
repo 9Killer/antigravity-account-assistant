@@ -37,6 +37,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(uname -m)" = arm64
+          cargo test --locked
           /usr/bin/python3 -B tests/release_version.py
           /usr/bin/python3 -B tests/publish.py
           /usr/bin/python3 -B test_engine.py

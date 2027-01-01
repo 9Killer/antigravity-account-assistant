@@ -72,6 +72,14 @@ def prepare(tags, info):
                 CFBundleVersion=str(int(info["CFBundleVersion"]) + 1))
 
 
+def rust_version(content, version):
+    pattern = rb'(?m)(^name *= *"agydesk"\r?\nversion *= *")[0-9]+\.[0-9]+\.[0-9]+(")'
+    new, count = re.subn(pattern, lambda m: m[1] + version.encode() + b".0" + m[2], content)
+    if count != 1:
+        raise ValueError("Expected exactly one agydesk package")
+    return new
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
@@ -94,6 +102,8 @@ def main():
     print(f"v{version} (build {result['CFBundleVersion']})", flush=True)
     if args.dry_run:
         return
+    cargo = {p: p.read_bytes() for p in (ROOT / "Cargo.toml", ROOT / "Cargo.lock")}
+    changes = {p: rust_version(content, version) for p, content in cargo.items()}
     if result != info:
         updated = original
         for key in ("CFBundleShortVersionString", "CFBundleVersion"):
@@ -103,12 +113,17 @@ def main():
             raise ValueError("Unexpected Info.plist format")
         PLIST.write_bytes(updated)
     try:
+        for path, content in changes.items():
+            if content != cargo[path]:
+                path.write_bytes(content)
         subprocess.run([str(ROOT / "scripts/package.sh")], cwd=ROOT, check=True)
         name = f"AgyDesk-{version}-{os.uname().machine}.zip"
         subprocess.run(["shasum", "-a", "256", "-c", name + ".sha256"],
                        cwd=ROOT / "build", check=True)
     except BaseException:
         PLIST.write_bytes(original)
+        for path, content in cargo.items():
+            path.write_bytes(content)
         raise
 
 

@@ -6,72 +6,44 @@
   <a href="https://github.com/9Killer/antigravity-account-assistant/releases/latest" title="Latest release"><img src="https://img.shields.io/github/v/release/9Killer/antigravity-account-assistant?style=flat&amp;labelColor=334155&amp;label=Release&amp;color=3674D9&amp;logo=github&amp;logoColor=white" alt="Latest release"></a>
   <a href="https://github.com/9Killer/antigravity-account-assistant/actions/workflows/release.yml" title="View the macOS build and release status on main"><img src="https://img.shields.io/github/actions/workflow/status/9Killer/antigravity-account-assistant/release.yml?branch=main&amp;style=flat&amp;labelColor=334155&amp;label=Build&amp;logo=githubactions&amp;logoColor=white" alt="View the macOS build and release status on main"></a>
   <a href="https://github.com/9Killer/antigravity-account-assistant/releases" title="Total release asset downloads including checksums"><img src="https://img.shields.io/github/downloads/9Killer/antigravity-account-assistant/total?style=flat&amp;labelColor=334155&amp;label=Asset%20downloads&amp;color=138769" alt="Total release asset downloads including checksums"></a>
-  <a href="#start" title="macOS 13 or later on Apple Silicon"><img src="https://img.shields.io/badge/Platform-macOS%2013%2B%20%C2%B7%20Apple%20Silicon-8253CE?style=flat&amp;labelColor=334155&amp;logo=apple&amp;logoColor=white" alt="macOS 13 or later on Apple Silicon"></a>
+  <a href="#start"><img src="https://img.shields.io/badge/Platform-macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-8253CE?style=flat&amp;labelColor=334155" alt="macOS · Windows · Linux"></a>
   <a href="LICENSE" title="MIT License"><img src="https://img.shields.io/badge/License-MIT-C24686?style=flat&amp;labelColor=334155" alt="MIT License"></a>
   <a href="https://github.com/9Killer/antigravity-account-assistant/stargazers" title="GitHub stars"><img src="https://img.shields.io/github/stars/9Killer/antigravity-account-assistant?style=flat&amp;labelColor=334155&amp;label=Stars&amp;color=BE650E&amp;logo=github&amp;logoColor=white" alt="GitHub stars"></a>
 </p>
 
-<p align="center"><strong>Check Antigravity CLI quotas and reset times, then switch accounts from the macOS menu bar.</strong></p>
+<p align="center"><strong>Manage Antigravity CLI accounts, check quotas and reset times, and resume local projects after switching accounts.</strong></p>
 
-<p align="center"><a href="https://github.com/9Killer/antigravity-account-assistant/releases/latest">Download &amp; verify</a> &nbsp;·&nbsp; <a href="#ai-setup">AI setup</a> &nbsp;·&nbsp; <a href="#start">Quick start</a> &nbsp;·&nbsp; <a href="#guide">Walkthroughs</a> &nbsp;·&nbsp; <a href="docs/development.en.md">Developer guide</a> &nbsp;·&nbsp; <a href="README.md">简体中文</a></p>
+<p align="center"><a href="README.md">简体中文</a> · <a href="#start">Quick start</a> · <a href="docs/install.en.md">Mac setup</a> · <a href="docs/development.en.md">Development</a></p>
 
-<p align="center">
-  <picture>
-    <source type="image/apng" srcset="docs/assets/menu-switch-en.png">
-    <img src="docs/assets/menu-switch-en.gif" width="560" alt="The menu bar shows the second account’s quota before the green checkmark moves to it">
-  </picture>
-</p>
-
-<p align="center"><sub>A blue outline indicates the preview. The green checkmark identifies the active account. All demos use fictional data.</sub></p>
-
-Antigravity Account Assistant is an account switcher and quota monitor for Google Antigravity CLI on Apple silicon Macs. Use work and personal accounts in the same project with separate chat histories. The app automatically backs up each chat locally when a session started through the assistant exits normally and reports its session ID.
-
-Click the menu bar icon and select an email to preview cached quotas. The panel shows the last update time at the top and the model and period on each card. Choose **Use account** to switch, or click outside the panel to dismiss the preview. **Only new sessions use the selected account. Open chats keep their original account.**
-
-<a id="ai-setup"></a>
-
-## Install with one AI prompt
-
-Copy this sentence into an AI assistant that can read web pages and operate your Mac.
-
-```text
-Follow https://raw.githubusercontent.com/9Killer/antigravity-account-assistant/main/docs/install.en.md to install, self-sign, configure and verify Antigravity Account Assistant on my Mac.
-```
-
-[Full setup guide](docs/install.en.md) · Handle passwords, keychain prompts and Google sign-in on your Mac.
+![Rust desktop with sample accounts](docs/assets/rust-en.png)
 
 <a id="start"></a>
 
 ## Quick start
 
-The download supports **Apple Silicon · macOS 13 or later**. Install Antigravity CLI and Xcode Command Line Tools first. Intel Macs are untested.
+Install Antigravity CLI with `agy login --status` and `agy usage --json` on PATH. Verify the SHA-256 file before extracting the build for your system. Releases contain the Mac package. The [Rust desktop](https://github.com/9Killer/antigravity-account-assistant/actions/workflows/desktop.yml) workflow builds the other platforms.
 
-**1. Verify and install**
+| System | Open | Requirements |
+| --- | --- | --- |
+| macOS arm64 | Move the app to Applications | macOS 13+, local signing |
+| Windows x86-64 | Run `agydesk.exe` | `agy.exe` on PATH and symlink permission for shared configuration |
+| Linux x86-64 | Run `chmod +x agydesk && ./agydesk` | Graphical desktop, OpenGL and a CJK font for Chinese. Tray integration requires StatusNotifier |
 
-Under **Assets** on the [latest release](https://github.com/9Killer/antigravity-account-assistant/releases/latest), download the app ZIP and its matching `.sha256` file. Save both in an empty folder and run this command there.
-
-```sh
-shasum -a 256 -c AgyDesk-*-arm64.zip.sha256
-```
-
-Once you see `OK`, unzip the app and move it to Applications. The app is ad-hoc signed and has no Apple notarization. If macOS blocks it, follow the [source build guide](docs/development.en.md).
-
-**2. Sign in and choose an account**
-
-Choose **Sign in**, authorize in your browser and paste the one-time code into the assistant. Choose **Finish sign-in** → **Refresh**. Use **Add account** for another profile. Check which email has the green checkmark.
-
-**3. Start a chat in Terminal**
-
-Define this function in your shell, then run `agydesk` in your project directory. The function lasts for the current shell session. Save it in your shell profile to use it in new terminals.
+1. **Connect and refresh.** Try Refresh with an existing CLI login. Add account opens browser sign-in for another profile. Only reported limits appear. A failed refresh keeps the last data for the same account. Right-click an account to add a local plan note.
+2. **Preview and switch.** Select a chip to preview cached quota and choose Use this account to confirm. Tray selections switch immediately. Existing terminals keep their account.
+3. **Resume work.** Switching copies the most recent indexed local conversation to the target profile without replacing an existing copy. Only switch between accounts allowed to share code and conversation content. Run `agydesk terminal -c` from the original project. On Mac use the command below or your existing terminal integration.
+4. **Backups and display.** Exiting an interactive session started through the assistant snapshots changed databases and retains three copies per conversation. Open Backups to see them. Settings includes language and reduced motion.
 
 ```sh
-agydesk() {
-  /usr/bin/python3 -B "/Applications/Antigravity 账号助手.app/Contents/Resources/engine.py" terminal "$@"
-}
+"/Applications/Antigravity 账号助手.app/Contents/MacOS/AgyDesk" terminal -c
 ```
 
-> [!IMPORTANT]
-> Start chats with `agydesk` to use the account selected in the assistant. Running `agy` directly keeps the CLI’s usual behavior.
+## AI-assisted Mac setup
+
+> Read https://github.com/9Killer/antigravity-account-assistant/blob/main/docs/install.en.md and follow it to install and verify the assistant on my Mac. Preserve my data and leave sign-in to me.
+
+<details>
+<summary>Archived Mac demos of the previous interface</summary>
 
 <a id="guide"></a>
 
@@ -215,6 +187,9 @@ On first launch, a Chinese macOS language preference selects Simplified Chinese.
 Account identifiers, cached quota and backups stay on this Mac. Sign-in and quota checks require the CLI to contact its providers. Profiles may contain tokens and backups may contain entire conversations. Keep `~/Library/Application Support/AgyDesk/`, CLI settings, keychain exports and account screenshots private.
 
 The assistant looks for `/opt/homebrew/bin/agy` and then `/usr/local/bin/agy`. Antigravity CLI is distributed separately. This independent project is unaffiliated with Google and uses the [MIT License](LICENSE).
+
+
+</details>
 
 ## Contributors
 

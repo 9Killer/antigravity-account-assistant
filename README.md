@@ -6,72 +6,44 @@
   <a href="https://github.com/9Killer/antigravity-account-assistant/releases/latest" title="最新发布版本"><img src="https://img.shields.io/github/v/release/9Killer/antigravity-account-assistant?style=flat&amp;labelColor=334155&amp;label=%E7%89%88%E6%9C%AC&amp;color=3674D9&amp;logo=github&amp;logoColor=white" alt="最新发布版本"></a>
   <a href="https://github.com/9Killer/antigravity-account-assistant/actions/workflows/release.yml" title="查看 main 分支的 macOS 自动构建与发布状态"><img src="https://img.shields.io/github/actions/workflow/status/9Killer/antigravity-account-assistant/release.yml?branch=main&amp;style=flat&amp;labelColor=334155&amp;label=%E8%87%AA%E5%8A%A8%E6%9E%84%E5%BB%BA&amp;logo=githubactions&amp;logoColor=white" alt="查看 main 分支的 macOS 自动构建与发布状态"></a>
   <a href="https://github.com/9Killer/antigravity-account-assistant/releases" title="所有 Release 附件的累计下载次数（含校验文件）"><img src="https://img.shields.io/github/downloads/9Killer/antigravity-account-assistant/total?style=flat&amp;labelColor=334155&amp;label=%E9%99%84%E4%BB%B6%E4%B8%8B%E8%BD%BD&amp;color=138769" alt="所有 Release 附件的累计下载次数（含校验文件）"></a>
-  <a href="#start" title="支持 macOS 13 及以上的 Apple Silicon Mac"><img src="https://img.shields.io/badge/%E5%B9%B3%E5%8F%B0-macOS%2013%2B%20%C2%B7%20Apple%20Silicon-8253CE?style=flat&amp;labelColor=334155&amp;logo=apple&amp;logoColor=white" alt="支持 macOS 13 及以上的 Apple Silicon Mac"></a>
+  <a href="#start"><img src="https://img.shields.io/badge/Platform-macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-8253CE?style=flat&amp;labelColor=334155" alt="macOS · Windows · Linux"></a>
   <a href="LICENSE" title="MIT 开源协议"><img src="https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF-MIT-C24686?style=flat&amp;labelColor=334155" alt="MIT 开源协议"></a>
   <a href="https://github.com/9Killer/antigravity-account-assistant/stargazers" title="GitHub Star 数量"><img src="https://img.shields.io/github/stars/9Killer/antigravity-account-assistant?style=flat&amp;labelColor=334155&amp;label=Stars&amp;color=BE650E&amp;logo=github&amp;logoColor=white" alt="GitHub Star 数量"></a>
 </p>
 
-<p align="center"><strong>在 macOS 菜单栏管理多个 Antigravity CLI 账号，查额度、看重置时间、切换账号。</strong></p>
+<p align="center"><strong>用一个窗口管理多个 Antigravity CLI 账号，查看额度与重置时间，切换账号后继续本地项目。</strong></p>
 
-<p align="center"><a href="https://github.com/9Killer/antigravity-account-assistant/releases/latest">下载与校验</a> &nbsp;·&nbsp; <a href="#ai-setup">AI 安装</a> &nbsp;·&nbsp; <a href="#start">快速开始</a> &nbsp;·&nbsp; <a href="#guide">操作演示</a> &nbsp;·&nbsp; <a href="docs/development.zh-CN.md">开发指南</a> &nbsp;·&nbsp; <a href="README.en.md">English</a></p>
+<p align="center"><a href="README.en.md">English</a> · <a href="#start">快速开始</a> · <a href="docs/install.zh.md">Mac 安装</a> · <a href="docs/development.zh-CN.md">开发指南</a></p>
 
-<p align="center">
-  <picture>
-    <source type="image/apng" srcset="docs/assets/menu-switch-zh.png">
-    <img src="docs/assets/menu-switch-zh.gif" width="560" alt="从菜单栏预览第二个账号的额度，确认后绿色勾选移到这个账号">
-  </picture>
-</p>
-
-<p align="center"><sub>蓝框表示正在预览，绿色勾选表示新会话将使用的账号。所有演示均使用示例数据。</sub></p>
-
-Antigravity 账号助手是一款适用于 Apple 芯片 Mac 的 Google Antigravity CLI 多账号管理工具。工作和个人账号可以在同一项目中分别使用，各自保留独立的会话历史。通过助手启动的会话正常退出并返回会话 ID 后，助手会自动在本机备份对话。
-
-点菜单栏图标，选择邮箱即可预览缓存额度。面板顶部显示上次更新时间，卡片标题标明模型和周期。要切换账号，点 **切换到此账号**。只想比较额度时，点面板外部即可关闭。**切换只影响新会话，已打开的对话继续使用原账号。**
-
-<a id="ai-setup"></a>
-
-## 一句话让 AI 安装
-
-把下面这句话复制给能访问网页并操作你 Mac 的 AI 助手。
-
-```text
-请按 https://raw.githubusercontent.com/9Killer/antigravity-account-assistant/main/docs/install.zh.md 在我的 Mac 上安装、自签并配置 Antigravity 账号助手，完成后逐项验证。
-```
-
-[查看完整指南](docs/install.zh.md) · 密码、钥匙串确认和 Google 授权由你在本机完成。
+![Rust 桌面版 · 示例账号](docs/assets/rust-zh.png)
 
 <a id="start"></a>
 
 ## 快速开始
 
-下载包适用于 **Apple Silicon · macOS 13 及以上**。请先安装 Antigravity CLI 和 Xcode Command Line Tools。Intel Mac 尚未验证。
+安装提供 `agy login --status` 和 `agy usage --json` 的 Antigravity CLI，并确认终端能找到它。选择对应平台的构建，核对同名 SHA-256 文件后解压。macOS 发布包在 Releases，其他平台构建由 [Rust desktop](https://github.com/9Killer/antigravity-account-assistant/actions/workflows/desktop.yml) 工作流生成。
 
-**1. 校验并安装**
+| 系统 | 启动方式 | 环境 |
+| --- | --- | --- |
+| macOS arm64 | 将应用移到「应用程序」并打开 | macOS 13+，本地签名 |
+| Windows x86-64 | 运行 `agydesk.exe` | `agy.exe` 在 PATH 中。共享配置需要符号链接权限 |
+| Linux x86-64 | 执行 `chmod +x agydesk && ./agydesk` | 图形桌面、OpenGL、中文字体。托盘需要 StatusNotifier 支持 |
 
-在[最新发布页](https://github.com/9Killer/antigravity-account-assistant/releases/latest)的 **Assets** 下载应用 ZIP 和同名的 `.sha256` 文件。把两者放进同一个空目录，在该目录执行以下命令。
-
-```sh
-shasum -a 256 -c AgyDesk-*-arm64.zip.sha256
-```
-
-看到 `OK` 后解压，将 **Antigravity 账号助手** 移到「应用程序」。下载包采用临时签名，未经 Apple 公证。如遇系统拦截，可按[开发指南](docs/development.zh-CN.md)从源码构建。
-
-**2. 登录并选择账号**
-
-打开助手，点击 **Google 登录**。在浏览器中授权，把一次性授权码粘贴回助手，点击 **完成登录** → **刷新**。需要第二个账号时，点 **添加账号**。核对绿色勾选所在的邮箱。
-
-**3. 从终端启动对话**
-
-在终端中定义下面的函数，再进入项目目录执行 `agydesk`。函数只在当前 shell 中生效。要长期使用，可将它保存到 shell 配置文件。
+1. **登录与刷新**　已有 CLI 登录可先点「刷新」。用「添加账号」打开浏览器登录另一个账号。只展示 CLI 真实返回的额度，刷新失败时保留同账号上一次的结果。右击账号可添加本地订阅备注。
+2. **预览与切换**　点账号标签预览缓存，点「切换到此账号」生效。托盘中点击账号会直接切换。正在运行的终端保持原账号。
+3. **继续项目**　切换时，助手会把最近项目的本地会话复制到目标账号目录，同名副本保留原内容。只在允许共享对话和代码的账号之间使用。在原项目目录运行 `agydesk terminal -c`。macOS 下可用下方命令，已接入旧版终端函数的用户可继续使用原命令。
+4. **备份与显示**　助手启动的交互会话退出时对更改过的会话库做本机备份，每个会话保留三份。点「会话备份」打开目录。在「设置」选择语言或减少动态效果。
 
 ```sh
-agydesk() {
-  /usr/bin/python3 -B "/Applications/Antigravity 账号助手.app/Contents/Resources/engine.py" terminal "$@"
-}
+"/Applications/Antigravity 账号助手.app/Contents/MacOS/AgyDesk" terminal -c
 ```
 
-> [!IMPORTANT]
-> 通过 `agydesk` 启动的会话才会读取助手中的账号选择。直接运行 `agy` 会沿用 CLI 原有的启动方式。
+## 一句话让 AI 安装
+
+> 请阅读 https://github.com/9Killer/antigravity-account-assistant/blob/main/docs/install.zh.md ，按指南在我的 Mac 上安装并验证账号助手，保留现有数据，登录由我完成。
+
+<details>
+<summary>旧版 macOS 操作动图存档（界面与当前版不同）</summary>
 
 <a id="guide"></a>
 
@@ -215,6 +187,9 @@ agydesk() {
 账号标识、额度缓存和备份保存在本机。登录与刷新额度时，CLI 仍需连接服务提供商。账号档案可能包含令牌，备份可能包含完整对话。请勿分享 `~/Library/Application Support/AgyDesk/`、CLI 配置、钥匙串导出文件或带真实账号的截图。
 
 助手依次查找 `/opt/homebrew/bin/agy` 和 `/usr/local/bin/agy`。发行包不包含 Antigravity CLI。本项目独立开发，与 Google 无隶属关系，采用 [MIT 许可证](LICENSE)。
+
+
+</details>
 
 ## 贡献者
 
