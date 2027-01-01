@@ -1,4 +1,4 @@
-name: Publish macOS release
+name: Publish desktop release
 
 on:
   push:
@@ -18,11 +18,14 @@ permissions:
   contents: read
 
 concurrency:
-  group: macos-release
+  group: desktop-release
   cancel-in-progress: false
 
 jobs:
+  packages:
+    uses: ./.github/workflows/desktop.yml
   release:
+    needs: packages
     if: github.ref == 'refs/heads/main' && github.repository == '9Killer/antigravity-account-assistant'
     runs-on: macos-15
     timeout-minutes: 20
@@ -37,15 +40,18 @@ jobs:
         run: |
           set -euo pipefail
           test "$(uname -m)" = arm64
-          cargo test --locked
           /usr/bin/python3 -B tests/release_version.py
           /usr/bin/python3 -B tests/publish.py
           /usr/bin/python3 -B test_engine.py
           /usr/bin/python3 -B tests/language_smoke.py
-      - name: Build, sign and verify the public ZIP
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: agydesk-*
+          path: build
+          merge-multiple: true
+      - name: Verify three ZIPs, six files and the Mac signature
         run: |
           set -euo pipefail
-          ./scripts/package.sh
           /usr/bin/python3 -B scripts/publish.py --verify-only
       - name: Check existing releases and publish only a new version
         env:

@@ -1,4 +1,4 @@
-"""Publish the checked-out macOS version from main. No personal token required."""
+"""Publish the checked-out desktop version from main. No personal token required."""
 import argparse
 import hashlib
 import json
@@ -67,6 +67,35 @@ def verify_package(info):
         command("codesign", "--verify", "--deep", "--strict", str(Path(tmp) / APP))
         binary = Path(tmp) / APP / "Contents/MacOS/AgyDesk"
         require(command("lipo", "-archs", str(binary)) == "arm64", "Expected an arm64 executable")
+    files = [archive, checksum]
+    for platform in ("windows", "linux"):
+        files.extend(verify_portable(version, platform))
+    return files
+
+
+def verify_portable(version, platform):
+    archive = ROOT / "build" / f"AgyDesk-{version}-{platform}-x86_64.zip"
+    checksum = archive.with_suffix(".zip.sha256")
+    digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+    require(checksum.read_text() == f"{digest}  {archive.name}\n", "Invalid portable checksum")
+    exe = "agydesk.exe" if platform == "windows" else "agydesk"
+    notices = {"LICENSE", "THIRD_PARTY_NOTICES.md",
+               "licenses/inter-OFL.txt", "licenses/notosanssc-OFL.txt"}
+    with zipfile.ZipFile(archive) as z:
+        require(sorted(z.namelist()) == sorted(notices | {exe}), "Unexpected portable ZIP contents")
+        require(all(f.external_attr >> 28 != 10 for f in z.infolist()), "Symlink in ZIP")
+        binary = z.read(exe)
+        if platform == "windows":
+            offset = int.from_bytes(binary[60:64], "little")
+            require(binary.startswith(b"MZ") and binary[offset:offset+6] == b"PE\0\0\x64\x86", "Expected Windows x64")
+        else:
+            require(binary.startswith(b"\x7fELF\x02") and binary[18:20] == b"\x3e\0"
+                    and z.getinfo(exe).external_attr >> 16 & 0o111, "Expected executable Linux x64")
+        for name in notices:
+            source = ROOT / name.replace("licenses/", "src/assets/fonts/")
+            require(z.read(name).replace(b"\r\n", b"\n") == source.read_bytes(), "Unexpected notice")
+        for font in (ROOT / "src/assets/fonts").glob("*.ttf"):
+            require(font.read_bytes() in binary, "Missing bundled font")
     return [archive, checksum]
 
 
@@ -104,14 +133,14 @@ def notes(tag, sha, archive):
     require("img.shields.io/" not in text and "docs/assets/banner" not in text,
             "The release header is added automatically")
     header = HEADER.read_text(encoding="utf-8").strip().format(
-        repo=REPO, tag=tag, sha=sha, archive=archive)
+        repo=REPO, tag=tag, sha=sha, archive=archive, version=tag[1:])
     return f"{header}\n\n## 简体中文\n\n{zh.strip()}\n\n## English\n\n{en.strip()}"
 
 
 def verify_assets(release, files):
     expected = {p.name: "sha256:" + hashlib.sha256(p.read_bytes()).hexdigest() for p in files}
     actual = {a["name"]: a.get("digest") for a in release["assets"] if a["state"] == "uploaded"}
-    require(len(release["assets"]) == 2 and actual == expected, "Remote asset verification failed")
+    require(len(release["assets"]) == len(files) == 6 and actual == expected, "Remote asset verification failed")
 
 
 def publish(info, files):
@@ -166,6 +195,6 @@ if __name__ == "__main__":
     args = parser.parse_args()
     info = plistlib.loads(PLIST.read_bytes())
     files = verify_package(info)
-    print("Verified signed arm64 bundle, ZIP contents and SHA-256")
+    print("Verified Mac signature, three desktop archives and SHA-256 files")
     if not args.verify_only:
         publish(info, files)

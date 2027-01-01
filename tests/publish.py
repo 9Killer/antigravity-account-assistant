@@ -21,7 +21,7 @@ class Publication(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.notes = Path(tmp.name) / "v1.1.md"
         self.notes.write_text("## 中文\n\n- 修复按钮文字截断。\n\n## English\n\n- Fix clipped button labels.")
-        self.files = [Path(tmp.name) / ("AgyDesk-1.1-arm64.zip" + ext) for ext in ("", ".sha256")]
+        self.files = [Path(tmp.name) / (f"AgyDesk-1.1-{platform}.zip" + ext) for platform in ("arm64","windows-x86_64","linux-x86_64") for ext in ("", ".sha256")]
         for f in self.files:
             f.write_bytes(f.name.encode())
         self.interrupt = False

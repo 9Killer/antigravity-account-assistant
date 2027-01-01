@@ -376,6 +376,8 @@ impl Desk {
         });
     }
     fn settings(&mut self, ui: &mut Ui) {
+        ui.set_width(188.);
+        ui.spacing_mut().item_spacing.y = 4.;
         let zh = self.zh();
         let t = |a, b| l(zh, a, b);
         ui.label(format!("AgyDesk {}", env!("CARGO_PKG_VERSION")));
@@ -397,7 +399,7 @@ impl Desk {
                 ));
                 self.persist();
                 self.reload();
-                ui.close_menu();
+                ui.memory_mut(|m| m.close_popup());
             }
         }
         ui.separator();

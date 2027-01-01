@@ -54,7 +54,7 @@ Identify the actual interactive shell and back up the startup file before change
 
 ```sh
 agydesk() {
-  /usr/bin/python3 -B "/Applications/Antigravity 账号助手.app/Contents/Resources/engine.py" terminal "$@"
+  "/Applications/Antigravity 账号助手.app/Contents/MacOS/AgyDesk" terminal "$@"
 }
 ```
 
@@ -62,8 +62,8 @@ Check the startup file syntax, then verify `command -v agydesk` and `command -v 
 
 ## 5. Sign in and test
 
-- Open the app. Check the menu bar icon and main window. Follow the system language on fresh installs and preserve preferences on upgrades. The Language menu offers Simplified Chinese and English.
-- Let the user authorize Google in their browser and enter the one-time code directly into the app. Refresh and check the plan, remaining quota and reset times without recording emails or authorization data. If requested, guide the user through adding, previewing and switching accounts. The green checkmark identifies the account for new chats.
+- Open the app. Check the menu bar icon and main window. Follow the system language on fresh installs and preserve preferences on upgrades. The app icon menu offers Simplified Chinese and English.
+- Let the user authorize Google in their browser and return to the app. Refresh and check the plan, remaining quota and reset times without recording emails or authorization data. If requested, guide the user through adding, previewing and switching accounts. The green checkmark identifies the account for new chats.
 - Let the app manage isolated profiles, status callbacks, cached quota and backups. Do not edit account mappings, import tokens, change CLI permissions or designate trusted workspaces for the user.
 - With consent, run `agydesk` in a test directory, exit normally, try `agydesk -c` and check Backups for the corresponding snapshot. Never send model requests without consent. Mark checks as pending if login is incomplete, no valid conversation exists or the CLI did not report a conversation ID.
 

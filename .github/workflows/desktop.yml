@@ -1,9 +1,10 @@
 name: Rust desktop
-on: [push, pull_request, workflow_dispatch]
+on: [workflow_call, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
   build:
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
@@ -11,7 +12,7 @@ jobs:
           - os: windows-latest
             platform: windows
             bin: agydesk.exe
-          - os: ubuntu-24.04
+          - os: ubuntu-22.04
             platform: linux
             bin: agydesk
           - os: macos-15
@@ -22,13 +23,18 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
+      - name: Use stable Rust
+        run: rustup update stable --no-self-update
+      - run: rustup default stable
       - run: cargo test --locked
-      - run: cargo build --release --locked
-      - run: ./target/release/${{ matrix.bin }} --version
+      - if: runner.os != 'macOS'
+        run: cargo build --release --locked
+
       - if: runner.os != 'macOS'
         run: python scripts/portable.py ${{ matrix.platform }} target/release/${{ matrix.bin }}
       - if: runner.os == 'macOS'
         run: ./scripts/package.sh
+      - run: ./target/release/${{ matrix.bin }} --version
       - uses: actions/upload-artifact@v4
         with:
           name: agydesk-${{ matrix.platform }}
