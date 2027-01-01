@@ -220,11 +220,16 @@ pub(super) fn symbol(p: &Painter, center: Pos2, name: &str, size: f32, color: Co
     }
 }
 pub(super) fn fraction(row: &V) -> Option<f32> {
+    match text(&row["remaining"]) {
+        "<1%" => return Some(0.005),
+        ">99%" => return Some(0.995),
+        _ => {}
+    }
     let value = text(&row["remaining"])
         .strip_suffix('%')?
         .parse::<f32>()
         .ok()?;
-    value.is_finite().then(|| (value / 100.).clamp(0., 1.))
+    (0.0..=100.).contains(&value).then_some(value / 100.)
 }
 fn sweep(elapsed: f32) -> f32 {
     6.5 * (1. - (std::f32::consts::PI * elapsed / 0.65).cos())
@@ -565,7 +570,7 @@ impl Desk {
             {
                 self.start(if login { "login" } else { "refresh" }, &ctx);
             }
-        } else if matches!(self.busy, Some((true, _))) {
+        } else if matches!(self.busy, Some((Some(target), _)) if target==self.selected) {
             line(
                 &p,
                 info,

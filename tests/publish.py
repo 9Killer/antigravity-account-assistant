@@ -80,6 +80,12 @@ class Publication(unittest.TestCase):
         with self.assertRaises(ValueError):
             ci.plan({}, self.releases, "v1.0.0", "new")
 
+    def test_sequential_patch(self):
+        self.assertEqual(ci.plan(self.tags, self.releases, "v1.0.1", "new"), "v1.0.0")
+        for tag in ("v1.0.2", "v1.1.1", "v1.0.01"):
+            with self.assertRaises(ValueError):
+                ci.plan(self.tags, self.releases, tag, "new")
+
     def test_publish_once(self):
         ci.publish(self.info, self.files)
         ci.publish(self.info, self.files)

@@ -334,7 +334,7 @@ impl Panel {
             t("查看用量详情", "Usage details"),
             "chart.bar",
             Action::Details,
-            true,
+            desk.busy.is_none(),
         );
         if other {
             button(
@@ -420,4 +420,24 @@ fn tray_preview_requires_confirmation() -> anyhow::Result<()> {
         );
     }
     Ok(())
+}
+
+#[test]
+fn anchor_fits_screen_edges() {
+    for screen in [vec2(1024., 768.), vec2(1920., 1080.), vec2(512., 320.)] {
+        for point in [
+            pos2(0., 0.),
+            pos2(screen.x, 0.),
+            pos2(0., screen.y),
+            screen.to_pos2(),
+        ] {
+            let origin = Panel::new(Id::new_v4(), point).origin(screen);
+            assert!(
+                origin.x >= 0.
+                    && origin.y >= 0.
+                    && origin.x + SIZE.x <= screen.x
+                    && origin.y + SIZE.y <= screen.y
+            );
+        }
+    }
 }

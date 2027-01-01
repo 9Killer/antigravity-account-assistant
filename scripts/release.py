@@ -12,11 +12,13 @@ ROOT = Path(__file__).resolve().parents[1]
 PLIST = ROOT / "src/Info.plist"
 
 
-def next_version(version):
+def next_version(version, *, patch=False):
     match = re.fullmatch(r"(0|[1-9][0-9]*)\.([0-9])\.(0|[1-9][0-9]*)", version)
     if not match:
         raise ValueError("Expected X.Y.Z with a single minor digit")
-    major, minor, _ = map(int, match.groups())
+    major, minor, revision = map(int, match.groups())
+    if patch:
+        return f"{major}.{minor}.{revision + 1}"
     carry, digit = divmod(minor + 1, 10)
     return f"{major + carry}.{digit}.0"
 
@@ -56,7 +58,7 @@ def public_releases():
         page += 1
 
 
-def prepare(tags, info):
+def prepare(tags, info, *, patch=False):
     validate_tags(tags)
     versions = [tag[1:] for tag in tags]
     if not versions and info["CFBundleShortVersionString"] == "1.0.0":
@@ -64,9 +66,9 @@ def prepare(tags, info):
     if not versions:
         raise ValueError("Fetch release tags with git fetch --tags first")
     latest = max(versions, key=lambda v: tuple(map(int, v.split("."))))
-    target = next_version(latest)
+    target = next_version(latest, patch=patch)
     current = info["CFBundleShortVersionString"]
-    if current == target:
+    if current == target or (not patch and current == next_version(latest, patch=True)):
         return info
     if current != latest:
         raise ValueError("Check the current version and fetch the latest release tags")
@@ -88,6 +90,7 @@ def main():
     mode.add_argument("--dry-run", action="store_true")
     mode.add_argument("--check-published", action="store_true",
                       help="Read-only check of origin tags and public GitHub Releases")
+    parser.add_argument("--patch", action="store_true", help="Increment only the patch number for a maintenance release")
     args = parser.parse_args()
     tags = subprocess.check_output(["git", "tag", "--list"], cwd=ROOT, text=True).splitlines()
     original = PLIST.read_bytes()
@@ -99,7 +102,7 @@ def main():
         check_pairs(remote, public_releases(), "v" + info["CFBundleShortVersionString"])
         print(f"PASS: {len(remote)} public tags, each paired with one matching Release")
         return
-    result = prepare(tags, info)
+    result = prepare(tags, info, patch=args.patch)
     version = result["CFBundleShortVersionString"]
     print(f"v{version} (build {result['CFBundleVersion']})", flush=True)
     if args.dry_run:

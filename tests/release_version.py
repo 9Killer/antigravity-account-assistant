@@ -42,3 +42,12 @@ for f in ("Cargo.toml", "Cargo.lock"):
     new = rust_version(data, "2.0.0")
     assert rust_version(new, "2.0.0") == new
     assert b'"2.0.0"' in new
+
+base = dict(CFBundleShortVersionString="1.0.0", CFBundleVersion="8")
+patch = prepare(["v1.0.0"], base, patch=True)
+assert patch == dict(CFBundleShortVersionString="1.0.1", CFBundleVersion="9")
+assert prepare(["v1.0.0"], patch, patch=True) == patch
+assert prepare(["v1.0.0"], patch) == patch
+assert next_version("1.0.9", patch=True) == "1.0.10"
+assert next_version("1.0.1") == "1.1.0"
+assert next_version("1.9.1") == "2.0.0"

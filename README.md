@@ -11,9 +11,9 @@
   <a href="https://github.com/9Killer/antigravity-account-assistant/stargazers" title="GitHub Star 数量"><img src="https://img.shields.io/github/stars/9Killer/antigravity-account-assistant?style=flat&amp;labelColor=334155&amp;label=Stars&amp;color=BE650E&amp;logo=github&amp;logoColor=white" alt="GitHub Star 数量"></a>
 </p>
 
-<p align="center"><strong>用一个窗口管理多个 Antigravity CLI 账号，查看额度与重置时间，切换账号后继续本地项目。</strong></p>
+<p align="center"><strong>在菜单栏或系统托盘预览多个 Antigravity CLI 账号的额度和重置时间，确认后再切换。</strong></p>
 
-<p align="center"><a href="README.en.md">English</a> · <a href="#start">快速开始</a> · <a href="docs/install.zh.md">Mac 安装</a> · <a href="docs/development.zh-CN.md">开发指南</a></p>
+<p align="center"><a href="https://github.com/9Killer/antigravity-account-assistant/releases/latest">下载</a> · <a href="#start">安装</a> · <a href="#tray">托盘切换</a> · <a href="#labels">右键菜单</a> · <a href="#resume">备份与续聊</a> · <a href="docs/development.zh-CN.md">开发指南</a> · <a href="README.en.md">English</a></p>
 
 <p align="center"><img src="docs/assets/refresh-zh.gif" width="560" alt="刷新额度，查看剩余百分比和重置时间"></p>
 
@@ -29,11 +29,12 @@
 | Windows · x64 | `*-windows-x86_64.zip` | 运行 `agydesk.exe`。共享配置需要符号链接权限 |
 | Linux · x64 | `*-linux-x86_64.zip` | 在图形桌面运行 `chmod +x agydesk && ./agydesk`。需要 OpenGL，托盘需支持 StatusNotifier |
 
+**图形环境** · Linux 需要图形桌面。精简版 Ubuntu 或 Debian 使用 X11 时，可运行 `sudo apt install libxkbcommon0 libxkbcommon-x11-0` 补齐键盘运行库。Windows 版使用支持 DirectX 12 的 wgpu 渲染，无需 OpenGL 驱动。
+
 <details>
 <summary>如何核对 SHA-256？</summary>
 
 将这一对文件放在单独的目录中，在该目录运行对应命令。Windows 需将输出与校验文件中的第一串字符比对，忽略大小写。如果不一致，请停止安装。
-
 
 - macOS · `shasum -a 256 -c *.zip.sha256`
 - Windows PowerShell · `(Get-FileHash *.zip -Algorithm SHA256).Hash`
@@ -41,13 +42,17 @@
 
 </details>
 
-### 一句话让 AI 安装（Mac）
+### 让 AI 帮你安装（Mac）
 
 > 请阅读 https://github.com/9Killer/antigravity-account-assistant/blob/main/docs/install.zh.md ，按指南在我的 Mac 上安装并验证账号助手，保留现有数据，登录由我完成。
 
 ## 使用指南
 
-以下动图均使用示例账号和模拟额度。顶部动图展示了刷新过程。点击「刷新」后图标旋转，标题下显示进度。刷新失败时保留当前账号的缓存，点击失败提示可重试。卡片只展示 CLI 返回的额度，周额度用尽时会单独提示。
+以下动图均使用示例账号和模拟额度。
+
+### 刷新额度
+
+点击「刷新」后图标旋转，标题下显示进度。刷新失败时保留当前账号的缓存，点击失败提示可重试。卡片只展示 CLI 返回的额度，周额度用尽时会单独提示。
 
 ### 添加账号
 
@@ -63,17 +68,28 @@
 
 <p align="center"><img src="docs/assets/switch-zh.gif" width="560" alt="预览后确认切换"></p>
 
+<a id="tray"></a>
+
 ### 菜单栏与系统托盘
 
 点击菜单栏或托盘图标打开紧凑面板，查看各账号的缓存额度和重置倒计时。点击账号可预览，确认切换后绿色勾选才会移动。点「查看用量详情」可在主窗口查看预览账号。部分 Linux 桌面需从托盘菜单选择「账号与额度」。
 
 <p align="center"><img src="docs/assets/tray-zh.gif" width="560" alt="在菜单栏面板中预览额度并确认切换"></p>
 
-### 标记套餐
+<a id="labels"></a>
 
-右击账号标签可设置或清除本地套餐备注。备注只改变显示，不影响订阅或实际额度。
+### 右键菜单
 
-<p align="center"><img src="docs/assets/details-zh.gif" width="560" alt="设置本地套餐备注"></p>
+| 右击位置 | 可以做什么 |
+| --- | --- |
+| 主窗口中已登录的账号标签 | 选择 Plus、Pro、Ultra、Workspace 或 Enterprise。勾选表示当前本地备注。点「清除备注」恢复 CLI 返回的套餐名称。 |
+| 菜单栏或托盘图标 | 选「打开账号助手」回到主窗口，选「账号与额度」打开预览面板。分隔线下方的「退出」会关闭助手。 |
+
+套餐备注仅保存在这台设备上。修改备注不会切换账号，也不会改变订阅或额度。账号旁的绿色勾选表示新会话会使用该账号。
+
+<p align="center"><img src="docs/assets/details-zh.gif" width="560" alt="设置本地套餐备注并查看勾选状态"></p>
+
+<a id="resume"></a>
 
 ### 备份与续聊
 

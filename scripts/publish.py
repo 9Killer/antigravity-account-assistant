@@ -115,7 +115,8 @@ def plan(tags, releases, tag, sha):
         return None
     latest = max(tags, key=lambda t: tuple(map(int, t[1:].split("."))))
     check_pairs(tags, releases, latest)
-    require(tag == "v" + next_version(latest[1:]), "Expected the next sequential version")
+    allowed = {next_version(latest[1:]), next_version(latest[1:], patch=True)}
+    require(tag[1:] in allowed, "Expected the next patch or minor version")
     if drafts:
         draft = drafts[0]
         require(draft["target_commitish"] == sha and draft["name"] == tag

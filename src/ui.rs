@@ -1,4 +1,5 @@
 mod classic;
+mod menus;
 mod quick;
 use classic::{card, chip};
 #[cfg(target_os = "macos")]
@@ -200,7 +201,7 @@ struct Desk {
     prefs: V,
     icons: Vec<TextureHandle>,
     quitting: bool,
-    busy: Option<(bool, mpsc::Receiver<String>)>,
+    busy: Option<(Option<Id>, mpsc::Receiver<String>)>,
     message: String,
     preferred_height: f32,
     next_cache_check: f64,
@@ -268,15 +269,14 @@ impl Desk {
         }
         #[cfg(not(target_os = "linux"))]
         {
-            use tray_icon::{
-                menu::{Menu, MenuItem},
-                Icon, TrayIconBuilder,
-            };
-            let menu = Menu::new();
-            for (id, title) in items {
-                let _ = menu.append(&MenuItem::with_id(id, title, true, None));
-            }
+            use tray_icon::{Icon, TrayIconBuilder};
+            let menu = menus::tray_menu(items);
             if let Some(tray) = &self.tray {
+                let _ = tray.set_tooltip(Some(l(
+                    zh,
+                    "Antigravity 账号助手",
+                    "Antigravity Account Assistant",
+                )));
                 tray.set_menu(Some(Box::new(menu)))
             } else {
                 let i = tray_image();
@@ -323,7 +323,7 @@ impl Desk {
             self.message.clear();
             ctx.request_repaint();
         } else {
-            self.busy = Some((task == "switch", rx));
+            self.busy = Some(((task == "switch").then_some(a), rx));
             self.message = match task {
                 "login" => l(
                     zh,
@@ -349,9 +349,18 @@ impl Desk {
                         "未找到 agy，请安装 Antigravity CLI",
                         "Install Antigravity CLI and check PATH",
                     ),
-                    "login" if task=="refresh"=>"login",
+                    "login" if task == "refresh" => "login",
                     "login" => l(zh, "请先完成 Google 登录", "Sign in with Google first"),
- "links"=>l(zh,"共享配置需要符号链接权限。Windows 请检查开发者模式。","Configuration sharing needs symlink permission. Check Windows Developer Mode."),
+                    "links" => l(
+                        zh,
+                        "共享配置需要符号链接权限。Windows 请检查开发者模式。",
+                        "Configuration sharing needs symlink permission. Check Windows Developer Mode.",
+                    ),
+                    "refresh busy" => l(
+                        zh,
+                        "此账号正在刷新，请稍后重试",
+                        "Refresh already in progress. Try again shortly.",
+                    ),
                     "timeout" => l(
                         zh,
                         "请求超时，请检查网络后重试",
@@ -372,6 +381,29 @@ impl Desk {
             let _ = tx.send(msg.to_owned());
             ctx.request_repaint();
         });
+    }
+    fn finish_operation(&mut self, now: f64) -> bool {
+        if let Some((switching, msg)) = self.busy.as_ref().and_then(|(a, r)| match r.try_recv() {
+            Ok(m) => Some((*a, m)),
+            Err(mpsc::TryRecvError::Empty) => None,
+            Err(mpsc::TryRecvError::Disconnected) => Some((
+                *a,
+                l(
+                    self.zh(),
+                    "操作中断，请重试",
+                    "Operation interrupted. Retry.",
+                )
+                .to_owned(),
+            )),
+        }) {
+            if let Some(target) = switching.filter(|_| msg.is_empty()) {
+                self.feedback.switched = Some((target, now + 3.));
+            }
+            self.busy = None;
+            self.message = msg;
+            return true;
+        }
+        false
     }
     fn settings(&mut self, ui: &mut Ui) {
         ui.set_width(188.);
@@ -465,26 +497,25 @@ impl Desk {
                                 self.message.clear()
                             }
                             if !ac.email.is_empty() {
+                                let current = if note["email"] == ac.email {
+                                    text(&note["plan"]).to_owned()
+                                } else {
+                                    String::new()
+                                };
+                                let motion = self.motion(&ctx);
                                 r.context_menu(|ui| {
-                                    ui.label(t("订阅备注（仅本机）", "Subscription note"));
-                                    for p in ["", "Plus", "Pro", "Ultra", "Workspace", "Enterprise"]
-                                    {
-                                        if ui
-                                            .button(if p.is_empty() {
-                                                t("清除备注", "Clear note")
-                                            } else {
-                                                p
-                                            })
-                                            .clicked()
-                                        {
-                                            self.prefs["notes"][&key] = if p.is_empty() {
-                                                V::Null
-                                            } else {
-                                                json!({"email":ac.email,"plan":p})
-                                            };
-                                            dirty = true;
-                                            ui.close_menu()
+                                    if let Some(p) = menus::plan_menu(ui, zh, &current, motion) {
+                                        if p.is_empty() {
+                                            if let Some(notes) = self.prefs["notes"].as_object_mut()
+                                            {
+                                                notes.remove(&key);
+                                            }
+                                        } else {
+                                            self.prefs["notes"][&key] =
+                                                json!({"email":ac.email,"plan":p});
                                         }
+                                        dirty = true;
+                                        ui.close_menu();
                                     }
                                 });
                             }
@@ -610,24 +641,7 @@ impl eframe::App for Desk {
         if self.feedback.switched.is_some_and(|(_, end)| end <= now) {
             self.feedback.switched = None;
         }
-        if let Some((switching, msg)) = self.busy.as_ref().and_then(|(a, r)| match r.try_recv() {
-            Ok(m) => Some((*a, m)),
-            Err(mpsc::TryRecvError::Empty) => None,
-            Err(mpsc::TryRecvError::Disconnected) => Some((
-                *a,
-                l(
-                    self.zh(),
-                    "操作中断，请重试",
-                    "Operation interrupted. Retry.",
-                )
-                .to_owned(),
-            )),
-        }) {
-            if msg.is_empty() && switching {
-                self.feedback.switched = Some((self.selected, now + 3.));
-            }
-            self.busy = None;
-            self.message = msg;
+        if self.finish_operation(now) {
             self.reload()
         }
         {
@@ -701,7 +715,7 @@ impl eframe::App for Desk {
                     }
                     Some(Action::Close) => {}
                     Some(action @ (Action::Details | Action::Open)) => {
-                        if action == Action::Details {
+                        if action == Action::Details && self.busy.is_none() {
                             self.selected = panel.preview;
                             self.message.clear();
                         }
@@ -827,12 +841,19 @@ impl ksni::Tray for Indicator {
         let _ = self.tx.send(format!("panel:{x}:{y}"));
     }
     fn menu(&self) -> Vec<ksni::MenuItem<Self>> {
-        self.items
+        let mut menu: Vec<_> = self
+            .items
             .iter()
             .cloned()
             .map(|(key, label)| {
                 ksni::menu::StandardItem {
                     label,
+                    icon_name: match key.as_str() {
+                        "open" => "go-home",
+                        "panel" => "view-list-details",
+                        _ => "application-exit",
+                    }
+                    .into(),
                     activate: Box::new(move |t: &mut Self| {
                         let _ = t.tx.send(key.clone());
                     }),
@@ -840,7 +861,12 @@ impl ksni::Tray for Indicator {
                 }
                 .into()
             })
-            .collect()
+            .collect();
+        if let Some(quit) = menu.pop() {
+            menu.push(ksni::MenuItem::Separator);
+            menu.push(quit);
+        }
+        menu
     }
 }
 
@@ -906,6 +932,7 @@ fn dashboard(ctx: &Context, store: Store) -> anyhow::Result<Desk> {
     fonts(ctx);
     ctx.set_visuals(Visuals::light());
     ctx.style_mut(|s| {
+        menus::style(s);
         s.visuals.override_text_color = Some(INK);
         s.spacing.button_padding = vec2(13., 9.);
         s.spacing.item_spacing = vec2(10., 10.);
@@ -937,6 +964,9 @@ fn dashboard(ctx: &Context, store: Store) -> anyhow::Result<Desk> {
     let mut prefs = read(store.root.join("desktop.json"));
     if !prefs.is_object() {
         prefs = json!({"lang":"auto"})
+    }
+    if !prefs["notes"].is_object() && !prefs["notes"].is_null() {
+        prefs["notes"] = json!({});
     }
     let desk = Desk {
         panel: None,
@@ -996,3 +1026,6 @@ fn render_bilingual_dashboard_offline() -> anyhow::Result<()> {
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod boundaries;

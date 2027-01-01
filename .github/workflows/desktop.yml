@@ -27,6 +27,9 @@ jobs:
         run: rustup update stable --no-self-update
       - run: rustup default stable
       - run: cargo test --locked
+      - run: cargo test --locked -- --test-threads=1
+      - if: runner.os == 'macOS'
+        run: cargo test --locked --features portable-preview
       - if: runner.os != 'macOS'
         run: cargo build --release --locked
 
@@ -38,6 +41,25 @@ jobs:
         shell: bash
         run: |
           if [[ "$RUNNER_OS" == "Windows" ]]; then python tests/package_smoke.py; else python3 tests/package_smoke.py; fi
+
+      - name: Check headless diagnostics and install X11 runtime
+        if: runner.os == 'Linux'
+        run: |
+          set -eu
+          env -u DISPLAY -u WAYLAND_DISPLAY -u WAYLAND_SOCKET ./target/release/agydesk 2> no-display.log && exit 1
+          grep -F "desktop" no-display.log
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libxkbcommon-x11-0 x11-utils xvfb xauth libgl1-mesa-dri
+      - name: Exercise packaged UI on a clean runner
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == "Linux" ]]; then
+            xvfb-run -a python3 tests/package_smoke.py --gui
+          elif [[ "$RUNNER_OS" == "Windows" ]]; then
+            python tests/package_smoke.py --gui
+          else
+            python3 tests/package_smoke.py --gui
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: agydesk-${{ matrix.platform }}

@@ -74,11 +74,18 @@ impl Store {
                 .flatten()
                 .flatten()
             {
-                if let Some(a) = f
-                    .path()
-                    .file_stem()
-                    .and_then(|x| x.to_str()?.parse::<Id>().ok())
-                {
+                let Ok(kind) = f.file_type() else { continue };
+                let path = f.path();
+                let stem = match d {
+                    "identities"
+                        if kind.is_file() && path.extension().is_some_and(|x| x == "json") =>
+                    {
+                        path.file_stem()
+                    }
+                    "profiles" if kind.is_dir() => path.file_name(),
+                    _ => continue,
+                };
+                if let Some(a) = stem.and_then(|x| x.to_str()?.parse::<Id>().ok()) {
                     ids.push(a)
                 }
             }
@@ -260,10 +267,14 @@ impl Store {
         let mut output = output;
         output.rewind()?;
         let mut bytes = vec![];
-        output.take(2_000_000).read_to_end(&mut bytes)?;
+        output.take(2_000_001).read_to_end(&mut bytes)?;
+        ensure!(bytes.len() <= 2_000_000, "response too large");
         Ok(bytes)
     }
     pub fn refresh(&self, a: Id, login: bool) -> Result<()> {
+        let _guard = self
+            .lock(&format!("refresh-{a}.lock"))
+            .context("refresh busy")?;
         if login {
             self.query(a, &["login"], 180)?;
         }
@@ -271,9 +282,15 @@ impl Store {
             String::from_utf8_lossy(&self.query(a, &["login", "--status"], 15)?).into_owned();
         let email = status
             .split_whitespace()
-            .find(|s| s.contains('@') && s.len() < 255)
-            .context("login")?
-            .trim_matches(|c: char| matches!(c, '<' | '>' | '(' | ')' | ','));
+            .map(|s| s.trim_matches(|c: char| matches!(c, '<' | '>' | '(' | ')' | ',' | ';' | '"')))
+            .find(|s| {
+                s.len() < 255
+                    && !s.chars().any(char::is_control)
+                    && s.split_once('@').is_some_and(|(local, domain)| {
+                        !local.is_empty() && !domain.is_empty() && !domain.contains('@')
+                    })
+            })
+            .context("login")?;
         let identity = self.file("identities", a);
         let cache = self.file("usage", a);
         let old = read(&identity);
@@ -290,6 +307,8 @@ impl Store {
         let last = read(&cache);
         let plan = data["plan_tier"]
             .as_str()
+            .map(str::trim)
+            .filter(|p| !p.is_empty())
             .or_else(|| last["plan"].as_str())
             .unwrap_or("");
         save(
@@ -361,18 +380,20 @@ impl Store {
                     snapshot(&db, &file)?;
                     let mut files: Vec<_> = fs::read_dir(folder)?
                         .flatten()
-                        .map(|e| e.path())
-                        .filter(|p| {
-                            p.extension().is_some_and(|x| x == "db")
-                                && p.file_stem()
-                                    .unwrap()
-                                    .to_string_lossy()
-                                    .parse::<u64>()
-                                    .is_ok()
+                        .filter_map(|entry| {
+                            if !entry.file_type().ok()?.is_file() {
+                                return None;
+                            }
+                            let path = entry.path();
+                            if path.extension()? != "db" {
+                                return None;
+                            }
+                            let stamp = path.file_stem()?.to_str()?.parse::<u64>().ok()?;
+                            Some((stamp, path))
                         })
                         .collect();
-                    files.sort();
-                    for path in files.iter().rev().skip(3) {
+                    files.sort_unstable();
+                    for (_, path) in files.iter().rev().skip(3) {
                         fs::remove_file(path)?
                     }
                 }
@@ -444,7 +465,7 @@ pub fn rows(data: &V) -> Result<Vec<V>> {
     let mut out = vec![];
     for group in data["groups"].as_array().context("usage")? {
         for b in group["buckets"].as_array().into_iter().flatten() {
-            let key = text(&b["id"]);
+            let key = text(&b["id"]).trim();
             if key.is_empty() || out.iter().any(|r: &V| r["name"] == key) {
                 continue;
             }
@@ -455,13 +476,21 @@ pub fn rows(data: &V) -> Result<Vec<V>> {
                 .as_f64()
                 .filter(|n| (0.0..=1.0).contains(n))
             {
-                row["remaining"] = json!(if f > 0.0 && f < 0.005 {
+                row["remaining"] = json!(if f > 0.0 && f < 0.01 {
                     "<1%".to_string()
+                } else if f > 0.99 && f < 1.0 {
+                    ">99%".to_string()
+                } else if f == 0.0 {
+                    "0%".to_string()
                 } else {
                     format!("{:.0}%", 100.0 * f)
                 });
-            } else if b["remaining_amount"].is_number() {
-                row["remaining"] = json!(b["remaining_amount"].to_string())
+            } else if let Some(n) = b["remaining_amount"].as_f64().filter(|v| *v >= 0.) {
+                row["remaining"] = json!(if n == 0.0 {
+                    "0".to_owned()
+                } else {
+                    b["remaining_amount"].to_string()
+                })
             } else {
                 continue;
             }
@@ -575,3 +604,6 @@ mod tests {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod boundaries;

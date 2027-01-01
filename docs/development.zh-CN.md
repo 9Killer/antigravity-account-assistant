@@ -22,8 +22,14 @@ cargo run --locked
 | Windows | `python scripts/portable.py windows target/release/agydesk.exe` |
 | Linux | `python3 scripts/portable.py linux target/release/agydesk` |
 
+## 桌面冒烟测试
+
+确保 PATH 中有 rustc，然后运行 `cargo test --locked`。测试会编译离线模拟 CLI，使用临时档案、示例额度和临时 SQLite 数据库。在 macOS 上另跑 `cargo test --locked --features portable-preview` 检查跨平台字体。
+
+打包后运行 `python3 tests/package_smoke.py` 校验压缩包和可执行文件版本。CI 额外使用 `--gui`，等待八秒后验证主窗口。Windows 使用 wgpu 渲染，macOS 用 CoreGraphics 确认窗口可见，Linux 在 Xvfb 中测试 X11，并安装 x11-utils 和 libxkbcommon-x11-0。Linux 还会在没有显示器时检查命令行版本。测试无需真实 Google 账号。
+
 ## 发布流程
 
-每个版本仅对应一个同名的 `vX.Y.Z` 标签和 Release。拉取远端标签后，在 Apple Silicon 上运行 `python3 -B scripts/release.py --check-published` 检查配对，再运行 `python3 -B scripts/release.py` 准备版本。次版本从 0 递增到 9 后进位。将中英文改动写入 `docs/releases/vX.Y.Z.md`，与版本文件一起提交。仅修改文档时无需升级版本。
+每个版本仅对应一个同名的 `vX.Y.Z` 标签和 Release。拉取远端标签后，在 Apple Silicon 上运行 `python3 -B scripts/release.py --check-published` 检查配对，再运行 `python3 -B scripts/release.py` 准备版本。修复版可使用 `python3 -B scripts/release.py --patch` 仅递增末位。次版本从 0 递增到 9 后进位。将中英文改动写入 `docs/releases/vX.Y.Z.md`，与版本文件一起提交。仅修改文档时无需升级版本。
 
 三个系统分别运行 Rust 测试、构建压缩包并解压启动程序检查 `--version`。在 macOS 上将三份 ZIP 和对应的校验文件放到 `build/`，运行 `python3 -B scripts/publish.py --verify-only`。发布前核对摘要、架构、字体、Mac 签名和公开文件清单。首次三段式版本单独复核，后续版本从 main 自动发布。打包时禁止包含账号文件、令牌、私有配置、日志或会话。
