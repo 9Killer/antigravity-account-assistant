@@ -26,35 +26,15 @@ fn texture(ctx: &Context, b: &[u8], name: &str) -> TextureHandle {
         Default::default(),
     )
 }
+#[cfg(any(not(target_os = "macos"), feature = "portable-preview"))]
+mod portable;
+#[cfg(any(not(target_os = "macos"), feature = "portable-preview"))]
+use portable::install as fonts;
+#[cfg(all(target_os = "macos", not(feature = "portable-preview")))]
 fn fonts(ctx: &Context) {
-    #[cfg(not(target_os = "macos"))]
-    let latin = [
-        "C:/Windows/Fonts/segoeui.ttf",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-        "/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf",
-    ]
-    .iter()
-    .find_map(|path| std::fs::read(path).ok());
     let mut defs = FontDefinitions::default();
-    #[cfg(not(target_os = "macos"))]
-    if let Some(bytes) = latin {
-        defs.font_data
-            .insert("system latin".into(), FontData::from_owned(bytes).into());
-        defs.families
-            .get_mut(&FontFamily::Proportional)
-            .unwrap()
-            .insert(0, "system latin".into());
-    }
     let mut db = fontdb::Database::new();
-    for path in [
-        "/System/Library/Fonts/STHeiti Medium.ttc",
-        "C:/Windows/Fonts/msyh.ttc",
-        "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
-    ] {
-        if db.load_font_file(path).is_ok() {
-            break;
-        }
-    }
+    let _ = db.load_font_file("/System/Library/Fonts/STHeiti Medium.ttc");
     if db.is_empty() {
         db.load_system_fonts()
     }
@@ -170,7 +150,38 @@ struct Account {
     email: String,
     cache: V,
 }
+struct Refresh {
+    started: f64,
+    result: mpsc::Receiver<String>,
+}
+#[derive(Default)]
+struct Feedback {
+    pending: std::collections::HashMap<Id, Refresh>,
+    errors: std::collections::HashMap<Id, String>,
+    switched: Option<(Id, f64)>,
+}
+impl Feedback {
+    fn poll(&mut self) -> bool {
+        let mut changed = false;
+        self.pending.retain(|id, job| {
+            let message = match job.result.try_recv() {
+                Ok(message) => message,
+                Err(mpsc::TryRecvError::Empty) => return true,
+                Err(mpsc::TryRecvError::Disconnected) => "Refresh interrupted".into(),
+            };
+            if message.is_empty() {
+                self.errors.remove(id);
+            } else {
+                self.errors.insert(*id, message);
+            }
+            changed = true;
+            false
+        });
+        changed
+    }
+}
 struct Desk {
+    feedback: Feedback,
     store: Store,
     accounts: Vec<Account>,
     selected: Id,
@@ -178,9 +189,10 @@ struct Desk {
     prefs: V,
     icons: Vec<TextureHandle>,
     quitting: bool,
-    busy: Option<mpsc::Receiver<String>>,
+    busy: Option<(bool, mpsc::Receiver<String>)>,
     message: String,
     preferred_height: f32,
+    next_cache_check: f64,
     #[cfg(not(target_os = "linux"))]
     tray: Option<tray_icon::TrayIcon>,
     #[cfg(target_os = "linux")]
@@ -189,6 +201,16 @@ struct Desk {
     events: Option<mpsc::Receiver<String>>,
 }
 impl Desk {
+    fn motion(&self, ctx: &Context) -> bool {
+        if self.prefs["still"] == true || ctx.input(|i| i.viewport().minimized.unwrap_or(false)) {
+            return false;
+        }
+        #[cfg(target_os = "macos")]
+        if native::reduce_motion() {
+            return false;
+        }
+        true
+    }
     fn zh(&self) -> bool {
         match text(&self.prefs["lang"]) {
             "zh" => true,
@@ -287,17 +309,34 @@ impl Desk {
         let zh = self.zh();
         let ctx = ctx.clone();
         let (tx, rx) = mpsc::channel();
-        self.busy = Some(rx);
-        self.message = match task {
-            "login" => l(
-                zh,
-                "请在浏览器完成 Google 登录",
-                "Complete sign-in in your browser",
-            ),
-            "switch" => l(zh, "正在切换账号…", "Switching…"),
-            _ => l(zh, "正在刷新额度…", "Refreshing…"),
+        if self.feedback.pending.contains_key(&a) {
+            return;
         }
-        .into();
+        self.feedback.switched = None;
+        self.feedback.errors.remove(&a);
+        if task == "refresh" {
+            self.feedback.pending.insert(
+                a,
+                Refresh {
+                    started: ctx.input(|i| i.time),
+                    result: rx,
+                },
+            );
+            self.message.clear();
+            ctx.request_repaint();
+        } else {
+            self.busy = Some((task == "switch", rx));
+            self.message = match task {
+                "login" => l(
+                    zh,
+                    "请在浏览器完成 Google 登录",
+                    "Complete sign-in in your browser",
+                ),
+                "switch" => "",
+                _ => "",
+            }
+            .into();
+        }
         std::thread::spawn(move || {
             let result = if task == "switch" {
                 store.switch(a)
@@ -305,18 +344,14 @@ impl Desk {
                 store.refresh(a, task == "login")
             };
             let msg = match result {
-                Ok(()) if task == "switch" => l(
-                    zh,
-                    "已切换，新开的终端会话将使用此账号",
-                    "Switched for new terminal sessions",
-                ),
-                Ok(()) => l(zh, "额度已更新", "Quota updated"),
+                Ok(()) => "",
                 Err(e) => match e.to_string().as_str() {
                     "CLI" => l(
                         zh,
                         "未找到 agy，请安装 Antigravity CLI",
                         "Install Antigravity CLI and check PATH",
                     ),
+                    "login" if task=="refresh"=>"login",
                     "login" => l(zh, "请先完成 Google 登录", "Sign in with Google first"),
  "links"=>l(zh,"共享配置需要符号链接权限。Windows 请检查开发者模式。","Configuration sharing needs symlink permission. Check Windows Developer Mode."),
                     "timeout" => l(
@@ -422,6 +457,7 @@ impl Desk {
                                 a == self.selected,
                                 Some(a) == self.active,
                                 &self.icons[4],
+                                self.motion(&ctx),
                             );
                             if r.clicked() {
                                 r.scroll_to_me(Some(Align::Center));
@@ -459,7 +495,11 @@ impl Desk {
                     })
                 });
         });
-        if can_switch && classic::apply(ui, strip, zh) && idle {
+        if can_switch
+            && classic::apply(ui, strip, zh, self.motion(&ctx))
+            && idle
+            && !self.feedback.pending.contains_key(&self.selected)
+        {
             self.start("switch", &ctx)
         }
         ui.add_space(9.);
@@ -472,7 +512,7 @@ impl Desk {
         ui.spacing_mut().item_spacing = vec2(12., 7.);
         if let Some(ac) = self.accounts.iter().find(|x| x.a == self.selected) {
             let mut rows = ac.cache["rows"].as_array().cloned().unwrap_or_default();
-            let desired = classic::page_height(rows.len(), !idle || !self.message.is_empty());
+            let desired = classic::page_height(rows.len(), !self.message.is_empty());
             if desired != self.preferred_height {
                 let window = ctx.screen_rect();
                 if window.width() >= 697.
@@ -512,7 +552,7 @@ impl Desk {
             } else {
                 1
             };
-            let motion = self.prefs["still"] != true;
+            let motion = self.motion(&ctx);
             for pair in rows.chunks(cols) {
                 let cols = pair.len();
                 ui.horizontal(|ui| {
@@ -524,13 +564,18 @@ impl Desk {
                     }
                 });
             }
-            if motion && !rows.is_empty() && !ctx.input(|i| i.viewport().minimized.unwrap_or(false))
+            if motion
+                && rows
+                    .iter()
+                    .any(|r| classic::fraction(r).is_some_and(|f| f > 0. && f < 1.))
             {
                 ctx.request_repaint_after(Duration::from_millis(50))
             }
-            ui.add_space(6.);
+            if !self.message.is_empty() {
+                ui.add_space(3.);
+            }
         }
-        if idle && self.message.is_empty() {
+        if self.message.is_empty() {
             return;
         }
         ui.horizontal_wrapped(|ui| {
@@ -543,7 +588,41 @@ impl Desk {
 }
 impl eframe::App for Desk {
     fn update(&mut self, ctx: &Context, _: &mut eframe::Frame) {
-        if let Some(msg) = self.busy.as_ref().and_then(|r| r.try_recv().ok()) {
+        if self.feedback.poll() {
+            self.reload()
+        }
+        let now = ctx.input(|i| i.time);
+        // Follow changes made through the CLI without making network requests.
+        if now >= self.next_cache_check && self.busy.is_none() {
+            self.next_cache_check = now + 2.;
+            if self.store.active() != self.active
+                || self.accounts.iter().any(|ac| {
+                    !self.feedback.pending.contains_key(&ac.a)
+                        && read(self.store.file("usage", ac.a)) != ac.cache
+                })
+            {
+                self.reload()
+            }
+        }
+        if self.feedback.switched.is_some_and(|(_, end)| end <= now) {
+            self.feedback.switched = None;
+        }
+        if let Some((switching, msg)) = self.busy.as_ref().and_then(|(a, r)| match r.try_recv() {
+            Ok(m) => Some((*a, m)),
+            Err(mpsc::TryRecvError::Empty) => None,
+            Err(mpsc::TryRecvError::Disconnected) => Some((
+                *a,
+                l(
+                    self.zh(),
+                    "操作中断，请重试",
+                    "Operation interrupted. Retry.",
+                )
+                .to_owned(),
+            )),
+        }) {
+            if msg.is_empty() && switching {
+                self.feedback.switched = Some((self.selected, now + 3.));
+            }
             self.busy = None;
             self.message = msg;
             self.reload()
@@ -563,7 +642,7 @@ impl eframe::App for Desk {
                     return;
                 }
                 if let Ok(a) = key.parse::<Id>() {
-                    if self.busy.is_none() {
+                    if self.busy.is_none() && !self.feedback.pending.contains_key(&a) {
                         self.selected = a;
                         self.start("switch", ctx)
                     }
@@ -677,7 +756,9 @@ pub fn show(store: Store) -> eframe::Result {
                 ],
                 quitting: false,
                 busy: None,
+                feedback: Feedback::default(),
                 message: String::new(),
+                next_cache_check: 2.,
                 preferred_height: classic::page_height(4, false),
                 tray: None,
                 #[cfg(target_os = "linux")]
@@ -778,4 +859,36 @@ mod tests {
         assert_eq!(label("gemini-weekly", false), "Gemini · Weekly");
         assert_eq!(short("Google AI Pro"), "Pro");
     }
+}
+
+#[test]
+fn refresh_results_stay_with_their_account() {
+    let (a, b) = (Id::new_v4(), Id::new_v4());
+    let mut state = Feedback::default();
+    let (tx, a_result) = mpsc::channel();
+    let (ty, b_result) = mpsc::channel();
+    state.pending.insert(
+        a,
+        Refresh {
+            started: 0.,
+            result: a_result,
+        },
+    );
+    state.pending.insert(
+        b,
+        Refresh {
+            started: 0.,
+            result: b_result,
+        },
+    );
+    assert!(!state.poll());
+    ty.send("timeout".into()).unwrap();
+    assert!(state.poll());
+    assert!(state.pending.contains_key(&a));
+    assert_eq!(state.errors.get(&b).unwrap(), "timeout");
+    tx.send(String::new()).unwrap();
+    assert!(state.poll());
+    assert!(state.pending.is_empty());
+    assert!(!state.errors.contains_key(&a));
+    assert!(state.errors.contains_key(&b));
 }

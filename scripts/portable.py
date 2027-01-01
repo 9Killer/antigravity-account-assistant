@@ -21,6 +21,8 @@ with zipfile.ZipFile(archive, 'w', compression=zipfile.ZIP_DEFLATED) as z:
     z.write(path, name)
     for notice in ('LICENSE','THIRD_PARTY_NOTICES.md'):
         z.write(root / notice, notice)
+    for notice in ('inter-OFL.txt','notosanssc-OFL.txt'):
+        z.write(root / 'src/assets/fonts' / notice, 'licenses/' + notice)
 with zipfile.ZipFile(archive) as z:
     if z.testzip() or z.read(name) != path.read_bytes():
         raise SystemExit('bad archive')

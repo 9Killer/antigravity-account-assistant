@@ -15,7 +15,6 @@ tempfile="3"
 dirs="6"
 image={version="0.25",default-features=false,features=["png"]}
 sys-locale="0.3"
-fontdb="0.23"
 wait-timeout="0.2"
 [target.'cfg(any(target_os="macos",windows))'.dependencies]
 tray-icon={version="0.20",default-features=false}
@@ -27,5 +26,10 @@ ksni={version="0.3",features=["blocking"]}
 strip="symbols"
 
 [target.'cfg(target_os="macos")'.dependencies]
+fontdb="0.23"
 objc2="0.6"
 objc2-foundation={version="0.3",default-features=false,features=["std","NSString","NSGeometry"]}
+
+[features]
+# Render the Windows/Linux font and icon paths in Mac UI regression previews.
+portable-preview=[]

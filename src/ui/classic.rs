@@ -1,5 +1,5 @@
 use super::*;
-#[cfg(target_os = "macos")]
+#[cfg(all(target_os = "macos", not(feature = "portable-preview")))]
 use eframe::egui;
 pub(super) const CANVAS: Color32 = rgb(0xfafbfd);
 const EDGE: Color32 = rgb(0xdde1ea);
@@ -17,7 +17,7 @@ fn icon(p: &Painter, tex: &TextureHandle, r: Rect, alpha: u8) {
         Color32::from_rgba_premultiplied(alpha, alpha, alpha, alpha),
     );
 }
-#[cfg(target_os = "macos")]
+#[cfg(all(target_os = "macos", not(feature = "portable-preview")))]
 fn mask(
     p: &Painter,
     s: &str,
@@ -52,16 +52,23 @@ fn mask(
     });
     Some(value)
 }
+fn face(size: f32, bold: bool) -> FontId {
+    #[cfg(any(not(target_os = "macos"), feature = "portable-preview"))]
+    if bold {
+        return FontId::new(size, FontFamily::Name("semibold".into()));
+    }
+    let _ = bold;
+    FontId::proportional(size)
+}
 fn width(p: &Painter, s: &str, size: f32, bold: bool) -> f32 {
     if s.is_empty() {
         return 0.;
     }
-    #[cfg(target_os = "macos")]
+    #[cfg(all(target_os = "macos", not(feature = "portable-preview")))]
     if let Some((_, v)) = mask(p, s, size, bold, false, false) {
         return v.x.ceil();
     }
-    let _ = bold;
-    p.layout_no_wrap(s.into(), FontId::proportional(size), INK)
+    p.layout_no_wrap(s.into(), face(size, bold), INK)
         .size()
         .x
         .ceil()
@@ -81,7 +88,7 @@ fn line(p: &Painter, r: Rect, s: &str, size: f32, color: Color32, bold: bool, al
             r.center().y - v.y / 2.,
         )
     };
-    #[cfg(target_os = "macos")]
+    #[cfg(all(target_os = "macos", not(feature = "portable-preview")))]
     if let Some((tex, v)) = mask(
         &p,
         s,
@@ -104,22 +111,30 @@ fn line(p: &Painter, r: Rect, s: &str, size: f32, color: Color32, bold: bool, al
         );
         return;
     }
-    let galley = p.layout_no_wrap(s.into(), FontId::proportional(size), color);
+    let galley = p.layout_no_wrap(s.into(), face(size, bold), color);
     let pos = locate(galley.size());
-    if bold {
-        p.galley(pos + vec2(0.5, 0.), galley.clone(), color)
-    }
     p.galley(pos, galley, color)
 }
-fn symbol(p: &Painter, center: Pos2, name: &str, size: f32, color: Color32) {
-    #[cfg(target_os = "macos")]
+fn hover(r: &Response, enabled: bool, motion: bool) -> f32 {
+    let target = enabled && r.hovered();
+    if motion {
+        r.ctx
+            .animate_bool_with_time(r.id.with("fade"), target, 0.15)
+    } else {
+        target as u8 as f32
+    }
+}
+fn symbol(p: &Painter, center: Pos2, name: &str, size: f32, color: Color32, angle: f32) {
+    #[cfg(all(target_os = "macos", not(feature = "portable-preview")))]
     if let Some((tex, v)) = mask(p, name, size, false, false, true) {
-        p.image(
-            tex.id(),
+        let mut mesh = Mesh::with_texture(tex.id());
+        mesh.add_rect_with_uv(
             Rect::from_center_size(center, v),
             Rect::from_min_max(Pos2::ZERO, pos2(1., 1.)),
             color,
         );
+        mesh.rotate(emath::Rot2::from_angle(angle), center);
+        p.add(Shape::mesh(mesh));
         return;
     }
     if name == "archivebox.fill" {
@@ -139,22 +154,51 @@ fn symbol(p: &Painter, center: Pos2, name: &str, size: f32, color: Color32) {
         );
     } else {
         let r = size * 0.36;
-        p.circle_stroke(center, r, (1.4, color));
         if name.starts_with("clock") {
+            p.circle_stroke(center, r, (1.3, color));
             p.line(
                 vec![center - vec2(0., 3.), center, center + vec2(2., 2.)],
                 (1.2, color),
             );
         } else {
-            for sign in [-1., 1.] {
-                let a = center + vec2(sign * r, 0.);
+            for start in [angle, angle + std::f32::consts::PI] {
+                let at = |q: f32| center + Vec2::angled(start + q) * r;
                 p.line(
-                    vec![a - vec2(2., 3.) * sign, a, a + vec2(2., -3.) * sign],
-                    (1.6, color),
+                    (0..=20).map(|i| at(-2.60 + i as f32 * 0.13)).collect(),
+                    (1.5, color),
+                );
+                let tip = at(0.);
+                let rotation = emath::Rot2::from_angle(start);
+                p.line(
+                    vec![
+                        tip + rotation * vec2(-2.4, -2.6),
+                        tip,
+                        tip + rotation * vec2(2.4, -2.6),
+                    ],
+                    (1.5, color),
                 );
             }
         }
     }
+}
+pub(super) fn fraction(row: &V) -> Option<f32> {
+    let value = text(&row["remaining"])
+        .strip_suffix('%')?
+        .parse::<f32>()
+        .ok()?;
+    value.is_finite().then(|| (value / 100.).clamp(0., 1.))
+}
+fn sweep(elapsed: f32) -> f32 {
+    6.5 * (1. - (std::f32::consts::PI * elapsed / 0.65).cos())
+}
+fn wave_offset(layer: usize, u: f32, t: f32, height: f32, f: f32) -> f32 {
+    let (wavelength, period, phase, amplitude) = if layer == 0 {
+        (0.94, -7.5, 1.7, 0.055)
+    } else {
+        (0.72, 5.8, 0., 0.035)
+    };
+    let amp = height * (f.min(1. - f) * 0.7).min(amplitude);
+    amp * (std::f32::consts::TAU * (u / wavelength + t / period) + phase).sin()
 }
 fn water(p: &Painter, r: Rect, bg: Color32, accent: Color32, f: f32, motion: bool) {
     if f <= 0. {
@@ -173,13 +217,7 @@ fn water(p: &Painter, r: Rect, bg: Color32, accent: Color32, f: f32, motion: boo
             let x = r.width() * u;
             let d = (13. - x.min(r.width() - x)).max(0.);
             let inset = 13. - (169. - d * d).max(0.).sqrt();
-            let wave = if f >= 1. {
-                0.
-            } else if layer == 0 {
-                (u * 6.6 + t * 0.95).sin() * 3.4
-            } else {
-                (u * 8.8 - t * 1.14 + 0.4).sin() * 4.1
-            };
+            let wave = wave_offset(layer, u, t, r.height(), f);
             let y = (r.height() * (1. - f) + wave).clamp(inset, r.height() - inset);
             let amount = (0.46 + 0.54 * u) * if layer == 0 { 0.14 } else { 0.31 };
             let color = bg.lerp_to_gamma(accent, amount);
@@ -225,11 +263,8 @@ pub(super) fn card(
     let rect = rect.shrink(0.5);
     p.rect_filled(rect, 13, bg);
     let remaining = text(&r["remaining"]);
-    if let Some(n) = remaining
-        .strip_suffix('%')
-        .and_then(|s| s.parse::<f32>().ok())
-    {
-        water(&p, rect, bg, tint, (n / 100.).clamp(0., 1.), motion)
+    if let Some(f) = fraction(r) {
+        water(&p, rect, bg, tint, f, motion)
     }
     let area = |x, y, w, h| box_at(rect.min, x, y, w, h);
     if third || gemini {
@@ -313,6 +348,7 @@ pub(super) fn chip(
     selected: bool,
     active: bool,
     google: &TextureHandle,
+    motion: bool,
 ) -> Response {
     let plan = if selected { plan } else { "" };
     let badge = if plan.is_empty() {
@@ -329,18 +365,19 @@ pub(super) fn chip(
     );
     let p = ui.painter_at(r);
     let center = r.center();
-    let edge = if selected || res.hovered() {
+    let fade = hover(&res, ui.is_enabled(), motion);
+    let edge = if selected {
         BLUE
     } else {
-        EDGE
+        EDGE.lerp_to_gamma(BLUE, fade * 0.55)
     };
     p.rect(
         r.shrink(1.),
         12,
         if selected {
-            rgb(0xdde5fb)
+            rgb(0xdde5fb).lerp_to_gamma(BLUE, fade * 0.08)
         } else {
-            Color32::WHITE
+            Color32::WHITE.lerp_to_gamma(BLUE, fade * 0.08)
         },
         Stroke::new(1_f32, edge),
         StrokeKind::Middle,
@@ -378,6 +415,16 @@ impl Desk {
         let zh = self.zh();
         let t = |a, b| l(zh, a, b);
         let idle = self.busy.is_none();
+        let motion = self.motion(&ctx);
+        let pending = self.feedback.pending.get(&self.selected);
+        let elapsed = if motion {
+            pending
+                .map(|job| (ctx.input(|i| i.time) - job.started) as f32)
+                .unwrap_or_default()
+        } else {
+            0.
+        };
+        let checking = pending.is_some();
         let w = ui.available_width();
         let narrow = w < 633.;
         let stacked = w < 440.;
@@ -441,22 +488,88 @@ impl Desk {
         if width(&p, &date, 12., false) > 130. {
             date = stamp
         }
-        symbol(
-            &p,
-            r.min + vec2(67., top + 41.),
-            "clock.arrow.circlepath",
-            13.,
-            MUTED,
-        );
-        line(
-            &p,
-            area(81., top + 30., 138., 22.),
-            &date,
-            12.,
-            MUTED,
-            false,
-            Align::Min,
-        );
+        let info = area(61., top + 30., 158., 22.);
+        if checking {
+            if motion {
+                ctx.request_repaint_after(Duration::from_millis(33))
+            }
+            let track = area(62., top + 40., 22., 3.);
+            p.rect_filled(track, 2, EDGE);
+            p.rect_filled(
+                box_at(track.min, sweep(elapsed), 0., 9., 3.),
+                2,
+                rgb(0x5477bc),
+            );
+            line(
+                &p,
+                area(90., top + 30., 128., 22.),
+                t("正在刷新用量", "Refreshing…"),
+                12.,
+                MUTED,
+                false,
+                Align::Min,
+            );
+        } else if let Some(error) = self.feedback.errors.get(&self.selected) {
+            let login = error == "login";
+            let hint = if login {
+                t("请重新登录", "Sign in again")
+            } else {
+                t("刷新失败 · 可重试", "Refresh failed · Retry")
+            };
+            line(&p, info, hint, 12., rgb(0xb34d31), false, Align::Min);
+            let detail = if login { hint } else { error.as_str() };
+            if ui
+                .interact(info, ui.id().with("refresh error"), Sense::click())
+                .on_hover_cursor(CursorIcon::PointingHand)
+                .on_hover_text(format!("{detail}\n{date}"))
+                .clicked()
+                && idle
+            {
+                self.start(if login { "login" } else { "refresh" }, &ctx);
+            }
+        } else if matches!(self.busy, Some((true, _))) {
+            line(
+                &p,
+                info,
+                t("正在切换账号…", "Switching…"),
+                12.,
+                MUTED,
+                false,
+                Align::Min,
+            );
+        } else if self
+            .feedback
+            .switched
+            .is_some_and(|(id, _)| id == self.selected)
+        {
+            line(
+                &p,
+                info,
+                t("账号已切换", "Account switched"),
+                12.,
+                rgb(0x217348),
+                false,
+                Align::Min,
+            );
+        } else {
+            symbol(
+                &p,
+                r.min + vec2(67., top + 41.),
+                "clock.arrow.circlepath",
+                13.,
+                MUTED,
+                0.,
+            );
+            line(
+                &p,
+                area(81., top + 30., 138., 22.),
+                &date,
+                12.,
+                MUTED,
+                false,
+                Align::Min,
+            );
+        }
         let labels = if zh {
             ["刷新", "会话备份", "添加账号", "Google 登录"]
         } else {
@@ -482,23 +595,34 @@ impl Desk {
             let btn = area(x, by + if stacked && i > 1 { 42. } else { 0. }, *b, 36.);
             x += *b + 8.;
             let rsp = ui.interact(btn, ui.id().with(("action", i)), Sense::click());
-            let hovered = idle && rsp.hovered();
+            let enabled = idle && (!checking || i == 1 || i == 2);
+            let fade = hover(&rsp, enabled, motion);
+            let bg = if !enabled {
+                rgb(0xeff1f6)
+            } else if rsp.is_pointer_button_down_on() {
+                rgb(0xe2e6f1)
+            } else {
+                Color32::WHITE.lerp_to_gamma(rgb(0xeff2fa), fade)
+            };
             p.rect(
                 btn.shrink(0.6),
                 10,
-                if hovered {
-                    rgb(0xeff2fa)
-                } else {
-                    Color32::WHITE
-                },
-                Stroke::new(1_f32, if hovered { rgb(0x8c9ac5) } else { EDGE }),
+                bg,
+                Stroke::new(1_f32, EDGE.lerp_to_gamma(rgb(0x8c9ac5), fade)),
                 StrokeKind::Middle,
             );
             let tw = width(&p, labels[i], 13., false);
             let c = btn.center() - vec2((tw + 8.) / 2., 0.);
             match i {
-                0 => symbol(&p, c, "arrow.triangle.2.circlepath", 17., rgb(0x2469d7)),
-                1 => symbol(&p, c, "archivebox.fill", 15., rgb(0x21804d)),
+                0 => symbol(
+                    &p,
+                    c,
+                    "arrow.triangle.2.circlepath",
+                    17.,
+                    rgb(0x2469d7),
+                    elapsed * std::f32::consts::TAU,
+                ),
+                1 => symbol(&p, c, "archivebox.fill", 15., rgb(0x21804d), 0.),
                 _ => {
                     icon(
                         &p,
@@ -520,11 +644,11 @@ impl Desk {
                 Rect::from_min_size(c + vec2(16., -13.), vec2(tw + 2., 26.)),
                 labels[i],
                 13.,
-                if idle { INK } else { MUTED },
+                if enabled { INK } else { MUTED },
                 false,
                 Align::Min,
             );
-            if rsp.clicked() && idle {
+            if rsp.clicked() && enabled {
                 match i {
                     0 => self.start("refresh", &ctx),
                     1 => open_backups(&self.store),
@@ -564,14 +688,14 @@ pub(super) fn caption(ctx: &Context, zh: bool) {
         });
 }
 
-pub(super) fn apply(ui: &mut Ui, strip: Rect, zh: bool) -> bool {
+pub(super) fn apply(ui: &mut Ui, strip: Rect, zh: bool, motion: bool) -> bool {
     let rect = Rect::from_min_size(strip.right_top() - vec2(130., 0.), vec2(130., 36.));
     let res = ui.interact(rect, ui.id().with("apply-account"), Sense::click());
     let p = ui.painter_at(rect);
     p.rect_filled(
         rect.shrink(0.5),
         10,
-        if res.hovered() { BLUE } else { rgb(0x405ba8) },
+        rgb(0x405ba8).lerp_to_gamma(BLUE, hover(&res, true, motion)),
     );
     line(
         &p,
@@ -597,4 +721,20 @@ fn compact_grid() {
     assert_eq!(page_height(1, false), page_height(2, false));
     assert_eq!(page_height(4, false) - page_height(2, false), 134.);
     assert_eq!(page_height(5, true), page_height(4, false) + 24.);
+}
+
+#[test]
+fn sweep_and_water_match_desktop_timing() {
+    for (t, x) in [(0., 0.), (0.65, 13.), (1.3, 0.)] {
+        assert!((sweep(t) - x).abs() < 0.001)
+    }
+    for (layer, period) in [(0, 7.5), (1, 5.8)] {
+        for f in [0., 0.01, 0.25, 0.99, 1.] {
+            let at = |t| wave_offset(layer, 0.3, t, 127., f);
+            assert!((at(0.) - at(period)).abs() < 0.001);
+            for step in 0..100 {
+                assert!((0.0..=127.).contains(&(127. * (1. - f) + at(step as f32 * 0.1))))
+            }
+        }
+    }
 }

@@ -80,3 +80,11 @@ pub(super) fn raster(
         ))
     })
 }
+
+pub(super) fn reduce_motion() -> bool {
+    // NSWorkspace is queried only by the main UI thread.
+    unsafe {
+        let workspace: Obj = msg_send![class!(NSWorkspace), sharedWorkspace];
+        msg_send![workspace, accessibilityDisplayShouldReduceMotion]
+    }
+}
