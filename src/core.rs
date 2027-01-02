@@ -16,8 +16,37 @@ pub type Id = Uuid;
 pub fn read(p: impl AsRef<Path>) -> V {
     load(p).unwrap_or_default()
 }
+#[cfg(windows)]
+fn windows_busy(error: &std::io::Error) -> bool {
+    // ERROR_ACCESS_DENIED, SHARING_VIOLATION, LOCK_VIOLATION, DELETE_PENDING
+    matches!(error.raw_os_error(), Some(5 | 32 | 33 | 303))
+}
+#[cfg(windows)]
+fn read_json_bytes(p: &Path) -> std::io::Result<Vec<u8>> {
+    // Replacement can temporarily leave the previous Windows file delete-pending.
+    // Retry opening it, but keep the wait short on the UI thread.
+    let started = Instant::now();
+    let mut delay = Duration::from_millis(2);
+    loop {
+        match fs::read(p) {
+            Err(e)
+                if windows_busy(&e)
+                    && !p.is_dir()
+                    && started.elapsed() < Duration::from_millis(350) =>
+            {
+                std::thread::sleep(delay);
+                delay = (delay * 2).min(Duration::from_millis(25));
+            }
+            other => return other,
+        }
+    }
+}
 fn load(p: impl AsRef<Path>) -> Result<V> {
-    match fs::read(p) {
+    #[cfg(windows)]
+    let result = read_json_bytes(p.as_ref());
+    #[cfg(not(windows))]
+    let result = fs::read(p);
+    match result {
         Ok(bytes) => Ok(serde_json::from_slice(&bytes)?),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(V::Null),
         Err(e) => Err(e.into()),
@@ -30,7 +59,33 @@ pub fn save(p: impl AsRef<Path>, v: &V) -> Result<()> {
     let mut tmp = tempfile::NamedTempFile::new_in(folder)?;
     serde_json::to_writer(&mut tmp, v)?;
     tmp.as_file().sync_all()?;
+    #[cfg(not(windows))]
     tmp.persist(p)?;
+    #[cfg(windows)]
+    {
+        // Close the writer before MoveFileEx. Windows may still be releasing
+        // a reader or another writer. Retry the same synced file, never unlink
+        // the destination or expose a partially written JSON document.
+        let mut pending = tmp.into_temp_path();
+        let start = Instant::now();
+        let mut delay = Duration::from_millis(2);
+        loop {
+            match pending.persist(p) {
+                Ok(()) => break,
+                Err(err)
+                    if windows_busy(&err.error)
+                        && start.elapsed() < Duration::from_secs(2)
+                        && !p.is_dir()
+                        && !p.metadata().is_ok_and(|m| m.permissions().readonly()) =>
+                {
+                    pending = err.path;
+                    std::thread::sleep(delay);
+                    delay = (delay * 2).min(Duration::from_millis(50));
+                }
+                Err(err) => return Err(err.error.into()),
+            }
+        }
+    }
     Ok(())
 }
 pub fn text(v: &V) -> &str {
@@ -117,7 +172,7 @@ impl Store {
         }
         let cli = home.join(CLI);
         fs::create_dir_all(&cli)?;
-        let _guard = self.lock(&format!("config-{a}.lock"))?;
+        let _guard = self.wait_for_lock(&format!("config-{a}.lock"), Duration::from_secs(5))?;
         let config = self.user.join(".gemini/config");
         let dest = home.join(".gemini/config");
         fs::create_dir_all(&dest)?;
@@ -180,13 +235,26 @@ impl Store {
         Ok(home)
     }
     fn lock(&self, name: &str) -> Result<fs::File> {
+        self.wait_for_lock(name, Duration::ZERO)
+    }
+    // Config and backup writers can queue. Duplicate refresh/switch requests
+    // should still fail immediately rather than repeat the operation.
+    fn wait_for_lock(&self, name: &str, limit: Duration) -> Result<fs::File> {
         let f = fs::OpenOptions::new()
             .create(true)
             .truncate(false)
             .write(true)
             .open(self.root.join(name))?;
-        f.try_lock()?;
-        Ok(f)
+        let start = Instant::now();
+        loop {
+            match f.try_lock() {
+                Ok(()) => return Ok(f),
+                Err(fs::TryLockError::WouldBlock) if start.elapsed() < limit => {
+                    std::thread::sleep(Duration::from_millis(10))
+                }
+                Err(e) => return Err(e.into()),
+            }
+        }
     }
     fn command(&self, a: Id, gui: bool) -> Result<Command> {
         let home = self.prepare(a)?;
@@ -331,10 +399,13 @@ impl Store {
                 ensure!(!folder.is_symlink(), "folder");
                 let target = folder.join(db.file_name().unwrap());
                 ensure!(!target.is_symlink(), "target");
-                if !target.exists() {
-                    snapshot(&db, &target)?;
+                // Never redirect a working resume index to an unreadable database.
+                if target.try_exists()? {
+                    let existing = read_conversation(&target).context("conversation")?;
+                    check_conversation(&existing).context("conversation")?;
+                } else {
+                    snapshot(&db, &target).context("conversation")?;
                 }
-                ensure!(target.is_file(), "target");
                 let index = cli.join(INDEX);
                 let mut entries = load(&index)?;
                 ensure!(entries.is_null() || entries.is_object(), "index");
@@ -381,37 +452,52 @@ impl Store {
                 {
                     continue;
                 }
-                let folder = self
-                    .root
-                    .join("backups")
-                    .join(a.to_string())
-                    .join(db.file_stem().unwrap());
-                let file = folder.join(format!(
-                    "{}.db",
-                    chrono::Utc::now().timestamp_nanos_opt().unwrap_or_default()
-                ));
-                snapshot(&db, &file)?;
-                let mut files: Vec<_> = fs::read_dir(folder)?
-                    .flatten()
-                    .filter_map(|entry| {
-                        if !entry.file_type().ok()?.is_file() {
-                            return None;
-                        }
-                        let path = entry.path();
-                        if path.extension()? != "db" {
-                            return None;
-                        }
-                        let stamp = path.file_stem()?.to_str()?.parse::<u64>().ok()?;
-                        Some((stamp, path))
-                    })
-                    .collect();
-                files.sort_unstable();
-                for (_, path) in files.iter().rev().skip(3) {
-                    fs::remove_file(path)?
-                }
+                self.backup_conversation(a, &db)?;
             }
         }
         Ok(code)
+    }
+    fn backup_conversation(&self, a: Id, db: &Path) -> Result<()> {
+        let stem = db
+            .file_stem()
+            .and_then(|v| v.to_str())
+            .context("conversation name")?;
+        let cid: Id = stem.parse()?;
+        let _guard =
+            self.wait_for_lock(&format!("backup-{a}-{cid}.lock"), Duration::from_secs(15))?;
+        let folder = self.root.join("backups").join(a.to_string()).join(stem);
+        fs::create_dir_all(&folder)?;
+        let mut files = Vec::new();
+        for entry in fs::read_dir(&folder)? {
+            let entry = entry?;
+            let path = entry.path();
+            if !entry.file_type()?.is_file() || path.extension().is_none_or(|v| v != "db") {
+                continue;
+            }
+            if let Some(stamp) = path
+                .file_stem()
+                .and_then(|v| v.to_str())
+                .and_then(|s| s.parse::<u64>().ok())
+            {
+                files.push((stamp, path));
+            }
+        }
+        files.sort_unstable();
+        let now = chrono::Utc::now().timestamp_nanos_opt().context("clock")? as u64;
+        let stamp = match files.last() {
+            Some((last, _)) => now.max(last.checked_add(1).context("backup timestamp")?),
+            None => now,
+        };
+        // Keep all old backups until the new snapshot has been checked and committed.
+        snapshot(db, &folder.join(format!("{stamp}.db")))?;
+        for (_, path) in files.iter().rev().skip(2) {
+            match fs::remove_file(path) {
+                Ok(()) => {}
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                Err(e) => return Err(e.into()),
+            }
+        }
+        Ok(())
     }
 }
 // Compare the two states directly. Filesystem timestamps can be coarser
@@ -470,20 +556,45 @@ fn latest(home: &Path) -> Result<Option<(String, PathBuf)>> {
             if !p.is_absolute() || !p.is_dir() || !valid_db(&file) {
                 return None;
             }
-            Some((
-                file.metadata().ok()?.modified().ok()?,
-                project.clone(),
-                file,
-            ))
+            let (main, wal) = database_stamp(&file).ok()?;
+            let modified = wal
+                .filter(|w| w.size > 32)
+                .map_or(main.modified, |w| w.modified.max(main.modified));
+            Some((modified, project.clone(), file))
         })
         .max()
         .map(|(_, p, f)| (p, f)))
+}
+fn read_conversation(path: &Path) -> Result<Connection> {
+    ensure!(
+        path.is_file() && !path.is_symlink() && path.metadata()?.len() >= 100,
+        "invalid conversation"
+    );
+    Ok(Connection::open_with_flags(
+        path,
+        OpenFlags::SQLITE_OPEN_READ_ONLY,
+    )?)
+}
+fn check_conversation(db: &Connection) -> Result<()> {
+    ensure!(
+        db.query_row("PRAGMA quick_check", [], |r| r.get::<_, String>(0))? == "ok",
+        "integrity"
+    );
+    ensure!(
+        db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table')",
+            [],
+            |r| r.get::<_, bool>(0)
+        )?,
+        "empty conversation"
+    );
+    Ok(())
 }
 fn snapshot(src: &Path, dest: &Path) -> Result<()> {
     let folder = dest.parent().unwrap();
     fs::create_dir_all(folder)?;
     let stage = tempfile::NamedTempFile::new_in(folder)?;
-    let source = Connection::open_with_flags(src, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    let source = read_conversation(src)?;
     let mut out = Connection::open(stage.path())?;
     let backup = Backup::new(&source, &mut out)?;
     let start = Instant::now();
@@ -496,10 +607,7 @@ fn snapshot(src: &Path, dest: &Path) -> Result<()> {
         }
     }
     drop(backup);
-    ensure!(
-        out.query_row("PRAGMA quick_check", [], |r| r.get::<_, String>(0))? == "ok",
-        "integrity"
-    );
+    check_conversation(&out)?;
     drop(out);
     stage.persist_noclobber(dest)?;
     Ok(())

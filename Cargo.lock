@@ -32,7 +32,7 @@ checksum = "50728490b66730cd4c31f60e94bcc7e28cbbecd088a0896fa4356eae549dbcaf"
 
 [[package]]
 name = "agydesk"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "anyhow",
  "chrono",
@@ -43,6 +43,7 @@ dependencies = [
  "ksni",
  "objc2 0.6.5",
  "objc2-foundation 0.3.2",
+ "raw-window-handle",
  "rusqlite",
  "serde_json",
  "sys-locale",
@@ -51,6 +52,7 @@ dependencies = [
  "uuid",
  "wait-timeout",
  "wgpu",
+ "windows-sys 0.61.2",
  "xkbcommon-dl",
 ]
 

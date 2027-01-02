@@ -1,6 +1,6 @@
 [package]
 name="agydesk"
-version="1.0.1"
+version="1.0.2"
 edition="2021"
 publish=false
 
@@ -16,6 +16,8 @@ image={version="0.25",default-features=false,features=["png"]}
 sys-locale="0.3"
 wait-timeout="0.2"
 [target.'cfg(windows)'.dependencies]
+raw-window-handle="0.6"
+windows-sys={version="0.61",features=["Win32_UI_WindowsAndMessaging"]}
 eframe={version="0.31.1",default-features=false,features=["wgpu","default_fonts"]}
 wgpu={version="24",default-features=false,features=["dx12"]}
 

@@ -200,6 +200,7 @@ struct Desk {
     active: Option<Id>,
     prefs: V,
     icons: Vec<TextureHandle>,
+    hidden: bool,
     quitting: bool,
     busy: Option<(Option<Id>, mpsc::Receiver<String>)>,
     message: String,
@@ -351,6 +352,7 @@ impl Desk {
                     ),
                     "login" if task == "refresh" => "login",
                     "login" => l(zh, "请先完成 Google 登录", "Sign in with Google first"),
+                    "conversation" => l(zh,"会话文件无法读取或校验失败，未切换账号。请检查会话备份。","Conversation unreadable or invalid. Account unchanged. Check your backups."),
                     "links" => l(
                         zh,
                         "共享配置需要符号链接权限。Windows 请检查开发者模式。",
@@ -405,19 +407,21 @@ impl Desk {
         }
         false
     }
+    fn restore_main(&mut self, ctx: &Context) {
+        self.hidden = false;
+        ctx.send_viewport_cmd(ViewportCommand::Visible(true));
+        ctx.send_viewport_cmd(ViewportCommand::Minimized(false));
+        ctx.send_viewport_cmd(ViewportCommand::Focus);
+    }
     fn settings(&mut self, ui: &mut Ui) {
-        ui.set_width(188.);
-        ui.spacing_mut().item_spacing.y = 4.;
-        let zh = self.zh();
-        let t = |a, b| l(zh, a, b);
-        ui.label(format!("AgyDesk {}", env!("CARGO_PKG_VERSION")));
-        ui.separator();
-        for (k, name) in [
-            ("auto", t("跟随系统", "System")),
-            ("zh", "简体中文"),
-            ("en", "English"),
-        ] {
-            if ui.selectable_label(self.prefs["lang"] == k, name).clicked() {
+        let still = self.prefs["still"] == true;
+        let lang = self.prefs["lang"].as_str().unwrap_or("auto");
+        match menus::preferences(ui, self.zh(), lang, still, self.tray.is_none()) {
+            Some(menus::Preference::Language(k)) => {
+                ui.memory_mut(|m| m.close_popup());
+                if k == lang {
+                    return;
+                }
                 self.prefs["lang"] = json!(k);
                 ui.ctx().send_viewport_cmd(ViewportCommand::Title(
                     l(
@@ -429,17 +433,17 @@ impl Desk {
                 ));
                 self.persist();
                 self.reload();
-                ui.memory_mut(|m| m.close_popup());
             }
-        }
-        ui.separator();
-        let mut still = self.prefs["still"] == true;
-        if ui
-            .checkbox(&mut still, t("减少动态效果", "Reduce motion"))
-            .changed()
-        {
-            self.prefs["still"] = json!(still);
-            self.persist()
+            Some(menus::Preference::Quit) => {
+                ui.memory_mut(|m| m.close_popup());
+                self.quitting = true;
+                ui.ctx().send_viewport_cmd(ViewportCommand::Close);
+            }
+            Some(menus::Preference::Motion) => {
+                self.prefs["still"] = json!(!still);
+                self.persist();
+            }
+            None => {}
         }
     }
     fn screen(&mut self, ui: &mut Ui) {
@@ -617,11 +621,46 @@ impl Desk {
         });
     }
 }
+// On Windows a hidden HWND no longer receives the invalidation-based paints
+// that drive eframe's event polling. Keep polling at the ordinary tray cadence
+// until the main window is visible again. Windows owns the timer with the HWND.
+#[cfg(windows)]
+fn start_hidden_pump(frame: &eframe::Frame) -> bool {
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    use windows_sys::Win32::{
+        Foundation::HWND,
+        UI::WindowsAndMessaging::{IsWindowVisible, KillTimer, PostMessageW, SetTimer, WM_PAINT},
+    };
+    unsafe extern "system" fn poll(hwnd: HWND, _: u32, id: usize, _: u32) {
+        if IsWindowVisible(hwnd) != 0 {
+            KillTimer(hwnd, id);
+        } else {
+            PostMessageW(hwnd, WM_PAINT, 0, 0);
+        }
+    }
+    let Ok(handle) = frame.window_handle() else {
+        return false;
+    };
+    let RawWindowHandle::Win32(w) = handle.as_raw() else {
+        return false;
+    };
+    // Called on the owning GUI thread. No borrowed state crosses the callback.
+    unsafe { SetTimer(w.hwnd.get() as HWND, 0x414759, 250, Some(poll)) != 0 }
+}
+
 impl eframe::App for Desk {
     fn clear_color(&self, _: &Visuals) -> [f32; 4] {
         [0.; 4]
     }
-    fn update(&mut self, ctx: &Context, _: &mut eframe::Frame) {
+    fn update(&mut self, ctx: &Context, _frame: &mut eframe::Frame) {
+        #[cfg(target_os = "linux")]
+        if self.tray.as_ref().is_some_and(|t| t.is_closed()) {
+            self.tray = None;
+            self.events = None;
+            if self.hidden {
+                self.restore_main(ctx);
+            }
+        }
         if self.feedback.poll() {
             self.reload()
         }
@@ -681,8 +720,7 @@ impl eframe::App for Desk {
                     }
                     "open" => {
                         self.panel = None;
-                        ctx.send_viewport_cmd(ViewportCommand::Minimized(false));
-                        ctx.send_viewport_cmd(ViewportCommand::Focus);
+                        self.restore_main(ctx);
                     }
                     _ => {
                         let mut parts =
@@ -719,8 +757,7 @@ impl eframe::App for Desk {
                             self.selected = panel.preview;
                             self.message.clear();
                         }
-                        ctx.send_viewport_cmd(ViewportCommand::Minimized(false));
-                        ctx.send_viewport_cmd(ViewportCommand::Focus);
+                        self.restore_main(ctx);
                     }
                     Some(Action::Switch) => {
                         self.selected = panel.preview;
@@ -732,10 +769,23 @@ impl eframe::App for Desk {
             }
             ctx.request_repaint_after(Duration::from_millis(250));
         }
-        #[cfg(not(target_os = "linux"))]
-        if self.tray.is_some() && !self.quitting && ctx.input(|i| i.viewport().close_requested()) {
+        if !self.quitting && ctx.input(|i| i.viewport().close_requested()) {
             ctx.send_viewport_cmd(ViewportCommand::CancelClose);
-            ctx.send_viewport_cmd(ViewportCommand::Minimized(true));
+            ctx.memory_mut(|m| m.close_popup());
+            #[cfg(windows)]
+            let can_hide = self.tray.is_some() && start_hidden_pump(_frame);
+            #[cfg(not(windows))]
+            let can_hide = self.tray.is_some();
+            if can_hide {
+                self.hidden = true;
+                ctx.send_viewport_cmd(ViewportCommand::Visible(false));
+            } else {
+                // Keep a way back when the desktop has no usable tray.
+                ctx.send_viewport_cmd(ViewportCommand::Minimized(true));
+            }
+        }
+        if self.hidden {
+            return;
         }
         #[cfg(target_os = "macos")]
         classic::caption(ctx, self.zh());
@@ -821,6 +871,10 @@ struct Indicator {
 }
 #[cfg(target_os = "linux")]
 impl ksni::Tray for Indicator {
+    fn watcher_offline(&self, _: ksni::OfflineReason) -> bool {
+        // Stop the handle so update() restores the main window if the tray disappears.
+        false
+    }
     fn id(&self) -> String {
         "AgyDesk".into()
     }
@@ -982,6 +1036,7 @@ fn dashboard(ctx: &Context, store: Store) -> anyhow::Result<Desk> {
             texture(ctx, include_bytes!("assets/openai.png"), "openai"),
             texture(ctx, include_bytes!("assets/google-g.png"), "google"),
         ],
+        hidden: false,
         quitting: false,
         busy: None,
         feedback: Feedback::default(),

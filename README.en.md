@@ -64,7 +64,7 @@ If you already signed in through the CLI, try Refresh first. To add another acco
 
 Click an account to preview its cached quotas. Choose **Use this account** to switch. The green check marks the account for new sessions. Running terminals keep their original account.
 
-> The assistant reuses local agy settings and tries to copy the latest indexed project conversation into the destination profile on switch. Existing copies are preserved. Only switch between accounts allowed to share conversations and code.
+> The assistant reuses local agy settings and tries to copy the latest indexed project conversation into the destination profile on switch. The assistant checks existing copies and leaves them in place. If a conversation is corrupt, the switch stops and the previous account and resume entry stay selected. Only switch between accounts allowed to share conversations and code.
 
 <p align="center"><img src="docs/assets/switch-en.gif" width="560" alt="Preview quotas and confirm the switch"></p>
 
@@ -73,6 +73,8 @@ Click an account to preview its cached quotas. Choose **Use this account** to sw
 ### Menu bar and system tray
 
 Click the tray icon to check cached quotas and reset countdowns. Select an account to preview it, then choose **Use account** to move the green check. Choose **Usage details** to inspect the previewed account in the main window. On some Linux desktops, choose **Accounts and quotas** from the tray menu.
+
+Click × to hide the main window. The assistant keeps running in the menu bar or system tray. Choose **Open app** to return or **Quit** to exit. If the tray is unavailable, × minimizes the window. To exit, open the gear menu and choose **Quit AgyDesk**.
 
 <p align="center"><img src="docs/assets/tray-en.gif" width="560" alt="Preview quotas and confirm the account switch in the tray panel"></p>
 
@@ -99,7 +101,7 @@ When an interactive session launched through the assistant exits, the app backs 
 
 ### Language and motion
 
-Click the app icon at the top left to follow the system language, select Chinese or English, or reduce motion. Narrow windows use one column. macOS uses system fonts. Windows and Linux include Inter and Noto Sans SC.
+Click the Settings gear in the upper right to follow the system language, select Chinese or English, or reduce motion. Narrow windows use one column. macOS uses system fonts. Windows and Linux include Inter and Noto Sans SC.
 
 <p align="center"><img src="docs/assets/language-en.gif" width="560" alt="Change the interface language"></p>
 

@@ -145,7 +145,21 @@ pub(super) fn symbol(p: &Painter, center: Pos2, name: &str, size: f32, color: Co
         p.add(Shape::mesh(mesh));
         return;
     }
-    if name == "chart.bar" {
+    if name == "gearshape" {
+        let points = (0..8)
+            .flat_map(|i| {
+                [(0., 7.), (0.25, 7.), (0.33, 8.8), (0.67, 8.8), (0.75, 7.)].map(
+                    |(offset, radius)| {
+                        center
+                            + Vec2::angled((i as f32 + offset) * std::f32::consts::FRAC_PI_4)
+                                * radius
+                    },
+                )
+            })
+            .collect();
+        p.add(Shape::closed_line(points, (1.5, color)));
+        p.circle_stroke(center, 3., (1.5, color));
+    } else if name == "chart.bar" {
         for (dx, height) in [(-5., 6.), (0., 12.), (5., 9.)] {
             p.rect_filled(
                 Rect::from_min_size(center + vec2(dx - 1.5, 6. - height), vec2(3., height)),
@@ -469,7 +483,7 @@ impl Desk {
         };
         let checking = pending.is_some();
         let w = ui.available_width();
-        let narrow = w < 633.;
+        let narrow = w < 648.;
         let stacked = w < 440.;
         let top = 10.;
         let by = top + if narrow { 60. } else { 9. };
@@ -486,29 +500,61 @@ impl Desk {
             );
         }
         icon(&p, &self.icons[0], logo, 255);
-        let trigger = ui
-            .interact(logo, ui.id().with("preferences"), Sense::click())
-            .on_hover_cursor(CursorIcon::PointingHand)
-            .on_hover_text(t("设置", "Settings"));
         let menu = ui.id().with("menu");
-        if trigger.clicked() {
+        let title = t("Google 账号", "Accounts");
+        let label = t("设置", "Settings");
+        // Keep the gear anchored to the right even when the actions wrap.
+        let gear = area(w - 36., top + 9., 36., 36.);
+        let end = if narrow { w } else { w - 44. };
+        let actions = if narrow { w } else { (end - 212.).min(436.) };
+        let button = ui
+            .interact(gear, ui.id().with("gear"), Sense::click())
+            .on_hover_cursor(CursorIcon::PointingHand);
+        button.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, label));
+        if !ui.memory(|m| m.is_popup_open(menu)) {
+            button.clone().on_hover_text(label);
+        }
+        if button.clicked() {
             ui.memory_mut(|m| m.toggle_popup(menu))
         }
-        popup_below_widget(
-            ui,
-            menu,
-            &trigger,
-            PopupCloseBehavior::CloseOnClickOutside,
-            |ui| self.settings(ui),
+        let active = button.hovered() || button.has_focus() || ui.memory(|m| m.is_popup_open(menu));
+        p.rect(
+            gear.shrink(0.6),
+            10,
+            if active {
+                rgb(0xe9effc)
+            } else {
+                Color32::WHITE
+            },
+            Stroke::new(1_f32, if active { rgb(0x8c9ac5) } else { EDGE }),
+            StrokeKind::Middle,
+        );
+        symbol(
+            &p,
+            gear.center(),
+            "gearshape",
+            19.,
+            if active { BLUE } else { MUTED },
+            0.,
         );
         line(
             &p,
-            area(62., top - 2., 155., 31.),
-            t("Google 账号", "Accounts"),
+            area(62., top - 2., 150., 31.),
+            title,
             22.,
             INK,
             true,
             Align::Min,
+        );
+        let mut anchor = button;
+        anchor.rect = gear.translate(vec2(0., 6.));
+        anchor.rect.min.x = gear.right() - 224. - ui.spacing().menu_margin.sum().x - 2.;
+        popup_below_widget(
+            ui,
+            menu,
+            &anchor,
+            PopupCloseBehavior::CloseOnClickOutside,
+            |ui| self.settings(ui),
         );
         let updated = self
             .accounts
@@ -623,8 +669,8 @@ impl Desk {
         } else {
             labels.map(|s| width(&p, s, 13., false) + 41.)
         };
-        let extra = ((if narrow { w } else { 436. }) - 24. - widths.iter().sum::<f32>()) / 4.;
-        let start = if narrow { 0. } else { w - 436. };
+        let extra = (actions - 24. - widths.iter().sum::<f32>()) / 4.;
+        let start = end - actions;
         let mut x = start;
         for (i, b) in widths.iter_mut().enumerate() {
             if stacked {

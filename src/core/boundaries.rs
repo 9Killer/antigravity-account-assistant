@@ -222,3 +222,222 @@ fn wal_only_commits_change_the_stamp() -> Result<()> {
     assert!(before.0 == after.0 && before.1 != after.1);
     Ok(())
 }
+#[test]
+fn audit_wal_latest_project() -> Result<()> {
+    let (_temp, s) = sandbox();
+    let a = s.add()?;
+    let cli = s.home(a).join(CLI);
+    let folder = cli.join("conversations");
+    fs::create_dir_all(&folder)?;
+    let active = Id::new_v4();
+    let idle = Id::new_v4();
+    let work = s.user.join("active");
+    let other = s.user.join("idle");
+    fs::create_dir_all(&work)?;
+    fs::create_dir_all(&other)?;
+    save(
+        cli.join(INDEX),
+        &json!({work.to_str().unwrap():active.to_string(),other.to_str().unwrap():idle.to_string()}),
+    )?;
+    let path = folder.join(format!("{active}.db"));
+    let db = Connection::open(&path)?;
+    db.execute_batch(
+        "PRAGMA journal_mode=WAL;PRAGMA wal_autocheckpoint=0;CREATE TABLE sample(n);",
+    )?;
+    let stale = folder.join(format!("{idle}.db"));
+    Connection::open(&stale)?.execute_batch("CREATE TABLE old(n);")?;
+    for (p, age) in [(&path, 240), (&stale, 120)] {
+        fs::File::options()
+            .write(true)
+            .open(p)?
+            .set_modified(std::time::SystemTime::now() - Duration::from_secs(age))?;
+    }
+    db.execute_batch("INSERT INTO sample VALUES(1)")?;
+    let (main, wal) = database_stamp(&path)?;
+    let older = file_stamp(&stale)?;
+    assert!(main.modified < older.modified && older.modified < wal.unwrap().modified);
+    assert_eq!(
+        latest(&s.home(a))?.unwrap().1,
+        path,
+        "latest project should use the newest WAL commit"
+    );
+    Ok(())
+}
+
+#[test]
+fn audit_existing_invalid_target() -> Result<()> {
+    let (_temp, s) = sandbox();
+    let a = s.add()?;
+    let b = s.add()?;
+    let cid = Id::new_v4();
+    let rel = format!("conversations/{cid}.db");
+    let project = s.user.to_str().unwrap();
+    let src = s.home(a).join(CLI);
+    let dest = s.home(b).join(CLI);
+    for d in [&src, &dest] {
+        fs::create_dir_all(d.join("conversations"))?;
+    }
+    Connection::open(src.join(&rel))?.execute_batch("CREATE TABLE task(id)")?;
+    save(src.join(INDEX), &json!({project:cid.to_string()}))?;
+    let keep = Id::new_v4();
+    Connection::open(dest.join(format!("conversations/{keep}.db")))?
+        .execute_batch("CREATE TABLE keep(id)")?;
+    save(dest.join(INDEX), &json!({project:keep.to_string()}))?;
+    fs::write(dest.join(&rel), b"invalid database")?;
+    save(s.file("identities", b), &json!({"email":"b@example.org"}))?;
+    save(s.root.join("selected.json"), &json!(a.to_string()))?;
+    let switched = s.switch(b).is_ok();
+    assert!(!switched);
+    assert_eq!(s.active(), Some(a));
+    assert_eq!(fs::read(dest.join(&rel))?, b"invalid database");
+    assert_eq!(
+        read(dest.join(INDEX))[project],
+        keep.to_string(),
+        "must not redirect resume to corrupt file, switch success={switched}"
+    );
+    Ok(())
+}
+
+#[test]
+fn stress_atomic_profile_writes() -> Result<()> {
+    let (_tmp, s) = sandbox();
+    let f = s.root.join("desktop.json");
+    save(&f, &json!({"n":0,"check":0}))?;
+    std::thread::scope(|scope| {
+        let mut threads = Vec::new();
+        for id in 0..8 {
+            let f = &f;
+            threads.push(scope.spawn(move || {
+                for seq in 1..=60 {
+                    let n = id * 100 + seq;
+                    save(f, &json!({"n":n,"check":-n})).unwrap();
+                    let v = load(f).unwrap();
+                    assert_eq!(v["n"].as_i64().unwrap(), -v["check"].as_i64().unwrap());
+                }
+            }));
+        }
+        for task in threads {
+            task.join().unwrap();
+        }
+    });
+    Ok(())
+}
+
+#[test]
+fn parallel_config_and_backup_writers() -> Result<()> {
+    let (_temp, s) = sandbox();
+    let a = s.add()?;
+    let settings = json!({"theme":"light"});
+    save(s.user.join(CLI).join("settings.json"), &settings)?;
+    let cid = Id::new_v4();
+    let db = s.user.join(format!("{cid}.db"));
+    Connection::open(&db)?.execute_batch("CREATE TABLE task(n);INSERT INTO task VALUES(7)")?;
+    let dest = s
+        .root
+        .join("backups")
+        .join(a.to_string())
+        .join(cid.to_string());
+    fs::create_dir_all(&dest)?;
+    fs::write(dest.join("manual.db"), b"keep")?;
+    std::thread::scope(|scope| {
+        let mut handles = vec![];
+        for _ in 0..8 {
+            handles.push(scope.spawn(|| -> Result<()> {
+                for _ in 0..10 {
+                    s.prepare(a)?;
+                    ensure!(read(s.home(a).join(CLI).join("settings.json")) == settings);
+                }
+                for _ in 0..5 {
+                    s.backup_conversation(a, &db)?;
+                }
+                Ok(())
+            }));
+        }
+        for h in handles {
+            h.join().unwrap().unwrap();
+        }
+    });
+    let mut count = 0;
+    for entry in fs::read_dir(&dest)? {
+        let path = entry?.path();
+        if path.ends_with("manual.db") {
+            assert_eq!(fs::read(path)?, b"keep");
+            continue;
+        }
+        let conn = read_conversation(&path)?;
+        check_conversation(&conn)?;
+        assert_eq!(
+            conn.query_row("SELECT n FROM task", [], |r| r.get::<_, i32>(0))?,
+            7
+        );
+        count += 1;
+    }
+    assert_eq!(count, 3);
+    Ok(())
+}
+
+#[test]
+fn invalid_snapshots_do_not_rotate_good_backups() -> Result<()> {
+    let (_temp, s) = sandbox();
+    let a = s.add()?;
+    let cid = Id::new_v4();
+    let db = s.user.join(format!("{cid}.db"));
+    Connection::open(&db)?.execute_batch("CREATE TABLE task(n)")?;
+    for _ in 0..3 {
+        s.backup_conversation(a, &db)?;
+    }
+    let dest = s
+        .root
+        .join("backups")
+        .join(a.to_string())
+        .join(cid.to_string());
+    let files = fs::read_dir(&dest)?
+        .map(|e| e.unwrap().path())
+        .collect::<Vec<_>>();
+    for broken in [vec![], vec![7; 8192]] {
+        fs::write(&db, broken)?;
+        assert!(s.backup_conversation(a, &db).is_err());
+        assert!(files.iter().all(|path| path.exists()));
+        assert_eq!(fs::read_dir(&dest)?.count(), 3);
+    }
+    Ok(())
+}
+
+#[cfg(windows)]
+#[test]
+fn windows_save_recovers_after_reader_releases_file() -> Result<()> {
+    use std::os::windows::fs::OpenOptionsExt;
+    let (_temp, s) = sandbox();
+    let path = s.root.join("desktop.json");
+    save(&path, &json!({"n":1}))?;
+    let held = fs::OpenOptions::new()
+        .read(true)
+        .share_mode(1)
+        .open(&path)?;
+    let reader = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(180));
+        drop(held);
+    });
+    save(&path, &json!({"n":2}))?;
+    reader.join().unwrap();
+    assert_eq!(load(&path)?, json!({"n":2}));
+    let exclusive = fs::OpenOptions::new()
+        .read(true)
+        .share_mode(0)
+        .open(&path)?;
+    let writer = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(80));
+        drop(exclusive);
+    });
+    assert_eq!(load(&path)?, json!({"n":2}));
+    writer.join().unwrap();
+    let mut permissions = path.metadata()?.permissions();
+    permissions.set_readonly(true);
+    fs::set_permissions(&path, permissions.clone())?;
+    let result = save(&path, &json!({"n":3}));
+    permissions.set_readonly(false);
+    fs::set_permissions(&path, permissions)?;
+    assert!(result.is_err());
+    assert_eq!(load(&path)?, json!({"n":2}));
+    Ok(())
+}

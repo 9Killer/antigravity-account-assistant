@@ -141,3 +141,165 @@ fn tray_details_during_switch_does_not_retarget_it() -> anyhow::Result<()> {
     assert!(!desk.finish_operation(10.));
     Ok(())
 }
+
+#[test]
+fn only_gear_opens_preferences() -> anyhow::Result<()> {
+    let temp = tempfile::tempdir()?;
+    let ctx = Context::default();
+    let mut desk = dashboard(
+        &ctx,
+        Store {
+            root: temp.path().join("app"),
+            user: temp.path().join("user"),
+        },
+    )?;
+    for (x, expected) in [(21., false), (702., true)] {
+        let mut open = false;
+        for pressed in [None, Some(true), Some(false)] {
+            let mut input = RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(720., 450.))),
+                ..Default::default()
+            };
+            let pos = pos2(x, 37.);
+            input.events.push(Event::PointerMoved(pos));
+            if let Some(pressed) = pressed {
+                input.events.push(Event::PointerButton {
+                    pos,
+                    pressed,
+                    button: PointerButton::Primary,
+                    modifiers: Modifiers::NONE,
+                });
+            }
+            let _ = ctx.run(input, |ctx| {
+                CentralPanel::default().frame(Frame::NONE).show(ctx, |ui| {
+                    desk.header(ui);
+                    open = ui.memory(|m| m.is_popup_open(ui.id().with("menu")));
+                });
+            });
+        }
+        assert_eq!(open, expected, "click at x={x}");
+    }
+    Ok(())
+}
+#[test]
+fn stress_click_resize_scale() -> anyhow::Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let store = Store {
+        root: tmp.path().join("QA 中文"),
+        user: tmp.path().join("home"),
+    };
+    let ctx = Context::default();
+    let mut desk = dashboard(&ctx, store.clone())?;
+    let mut events = 0;
+    for lang in ["auto", "zh", "en"] {
+        desk.prefs = json!({"lang":lang,"still":true});
+        for scale in [1., 1.25, 1.5, 2.] {
+            for width in [
+                385., 386., 471., 472., 473., 679., 680., 681., 689., 690., 691., 696., 697., 710.,
+                711., 712., 713., 720., 900., 1600.,
+            ] {
+                let pad = if width < 690. { 16 } else { 32 };
+                let gear = pos2(width - pad as f32 - 18., 37.);
+                let logo = pos2(pad as f32 + 21., 37.);
+                let screen = Rect::from_min_size(Pos2::ZERO, vec2(width, 280.));
+                for (pos, expect) in [
+                    (logo, false),
+                    (gear, true),
+                    (logo, false),
+                    (gear, true),
+                    (gear, false),
+                ] {
+                    let mut panel = None;
+                    for press in [None, Some(true), Some(false), None, None] {
+                        let mut input = RawInput {
+                            screen_rect: Some(screen),
+                            ..Default::default()
+                        };
+                        input
+                            .viewports
+                            .get_mut(&ViewportId::ROOT)
+                            .unwrap()
+                            .native_pixels_per_point = Some(scale);
+                        input.events.push(Event::PointerMoved(pos));
+                        if let Some(pressed) = press {
+                            input.events.push(Event::PointerButton {
+                                pos,
+                                pressed,
+                                button: PointerButton::Primary,
+                                modifiers: Modifiers::NONE,
+                            });
+                        }
+                        let _ = ctx.run(input, |ctx| {
+                            CentralPanel::default()
+                                .frame(Frame::NONE.inner_margin(Margin::symmetric(pad, 0)))
+                                .show(ctx, |ui| {
+                                    desk.header(ui);
+                                    let id = ui.id().with("menu");
+                                    panel = ui.memory(|m| {
+                                        if m.is_popup_open(id) {
+                                            m.area_rect(id)
+                                        } else {
+                                            None
+                                        }
+                                    });
+                                });
+                        });
+                    }
+                    assert_eq!(
+                        panel.is_some(),
+                        expect,
+                        "width={width} scale={scale} lang={lang}"
+                    );
+                    if let Some(r) = panel {
+                        assert!(screen.expand(1.).contains_rect(r), "{r:?}");
+                    }
+                    events += 1;
+                }
+            }
+        }
+    }
+    assert_eq!(events, 1200);
+    Ok(())
+}
+
+#[test]
+fn no_tray_quit_requests_real_exit() -> anyhow::Result<()> {
+    let tmp = tempfile::tempdir()?;
+    for lang in ["zh", "en"] {
+        let ctx = Context::default();
+        let mut desk = dashboard(
+            &ctx,
+            Store {
+                root: tmp.path().join(lang),
+                user: tmp.path().join("home"),
+            },
+        )?;
+        desk.prefs = json!({"lang":lang});
+        assert!(desk.tray.is_none());
+        let mut closed = false;
+        for press in [None, Some(true), Some(false)] {
+            let mut input = RawInput::default();
+            let pos = pos2(52., 192.);
+            input.events.push(Event::PointerMoved(pos));
+            if let Some(pressed) = press {
+                input.events.push(Event::PointerButton {
+                    pos,
+                    pressed,
+                    button: PointerButton::Primary,
+                    modifiers: Modifiers::NONE,
+                });
+            }
+            let out = ctx.run(input, |ctx| {
+                CentralPanel::default()
+                    .frame(Frame::NONE)
+                    .show(ctx, |ui| desk.settings(ui));
+            });
+            closed |= out.viewport_output[&ViewportId::ROOT]
+                .commands
+                .iter()
+                .any(|cmd| matches!(cmd, ViewportCommand::Close));
+        }
+        assert!(desk.quitting && closed);
+    }
+    Ok(())
+}
